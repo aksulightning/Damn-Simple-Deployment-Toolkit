@@ -58,9 +58,9 @@ function New-DsPlan($Config,$Hardware,$Boot,[bool]$Simulation,[bool]$DryRun,[boo
         if ($action -eq 'Preview only') { $plan.DryRun=$true }
     }
     if ($action -eq 'Edit settings') {
-        $plan.Language=Read-DsField 'Installed UI language' $plan.Language
-        $plan.Keyboard=Read-DsField 'Keyboard layout' $plan.Keyboard
-        $plan.TimeZone=Read-DsField 'Windows time zone' $plan.TimeZone
+        $plan.Language=Read-DsRegionalOption Language 'Installed UI language' $plan.Language
+        $plan.Keyboard=Read-DsRegionalOption Keyboard 'Keyboard layout' $plan.Keyboard
+        $plan.TimeZone=Read-DsRegionalOption TimeZone 'Windows time zone' $plan.TimeZone
         if ($s.EnableDomainJoin) {
             $join=if ($plan.Join -ne 'None') { 'Yes' } else { 'No' }
             if ((Read-DsField 'Join domain' $join -Check) -eq 'Yes') {

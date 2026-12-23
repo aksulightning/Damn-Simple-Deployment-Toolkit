@@ -130,6 +130,15 @@
         Assert-True ($captures.Count -eq 1 -and $captures[0].Name -eq 'Sample')
         Assert-Rejected { Invoke-DmTool $state Register @{Path=$state.Path;Source=$wim;ExpectedHash=('b'*64);DriverGroup='Lab'} } 'checksum changed'
     }
+    Test-Case 'Manager regional choices retain saved values and distinguish inherited settings' {
+        $options=@(Get-DsRegionalOptions TimeZone 'Saved zone' 'FLE Standard Time')
+        Assert-True ($options[0].Value -ceq '' -and $options[0].Label -like 'Use default*')
+        Assert-True ('Saved zone' -in $options.Value -and 'FLE Standard Time' -in $options.Value)
+        $languages=@(Get-DsRegionalOptions Language 'en-us')
+        Assert-True ('en-us' -cin $languages.Value -and 'fi-FI' -in $languages.Value -and '' -notin $languages.Value)
+        $keyboards=@(Get-DsRegionalOptions Keyboard 'fi-FI')
+        Assert-True ('fi-FI' -in $keyboards.Value -and 'en-GB' -in $keyboards.Value)
+    }
     if ($env:GITHUB_ACTIONS -eq 'true') {
         Add-Type -AssemblyName System.Windows.Forms,System.Drawing
         [Windows.Forms.Application]::EnableVisualStyles()
@@ -204,6 +213,42 @@
                 Assert-True ($rev -eq (Get-DmRevision $state.Path))
             } finally { $timer.Dispose(); $ui.Form.Dispose() }
         }
+        Test-Case 'Manager regional dropdowns save IDs, reload overrides and restore inheritance' {
+            $state=New-DmFixture
+            $ids=@{Language='fi-FI'; Keyboard='en-GB'; TimeZone='UTC'}
+            foreach ($action in 'Edit','Settings') {
+                $prefix=if ($action -eq 'Edit') { '' } else { 'Default' }
+                $dialog=New-DmEditor (Get-DmSpec $state $action $state.Config.Profiles[0])
+                try {
+                    $dialog.Show()
+                    [Windows.Forms.Application]::DoEvents()
+                    foreach ($key in $ids.Keys) {
+                        $field=$dialog.Tag.Fields | Where-Object { $_.Key -eq "$prefix$key" }
+                        $box=$dialog.Tag.Boxes[$field.Key]
+                        Assert-True ($box.DropDownStyle -eq 'DropDownList' -and $box.Items.Count -gt 10)
+                        if ($action -eq 'Edit') { Assert-True ($box.SelectedIndex -eq 0 -and $box.Text -like 'Use default*') }
+                        else { Assert-True ($box.SelectedIndex -ge 0 -and '' -notin $field.Options.Value) }
+                        $box.SelectedIndex=[array]::IndexOf([string[]]$field.Options.Value,$ids[$key])
+                        Assert-True ($box.SelectedIndex -ge 0 -and $box.Text -ne $ids[$key])
+                    }
+                    Save-DmEdit $state $action (Get-DmValues $dialog) Workstation
+                } finally { $dialog.Dispose() }
+                $saved=Get-DsConfig $state.Path
+                $record=if ($action -eq 'Edit') { $saved.Profiles[0] } else { $saved.Settings }
+                foreach ($key in $ids.Keys) { Assert-True ($record."$prefix$key" -ceq $ids[$key]) }
+            }
+            $dialog=New-DmEditor (Get-DmSpec $state Edit $state.Config.Profiles[0])
+            try {
+                $v=Get-DmValues $dialog
+                foreach ($key in $ids.Keys) {
+                    Assert-True ($v[$key] -ceq $ids[$key])
+                    $dialog.Tag.Boxes[$key].SelectedIndex=0
+                }
+                Save-DmEdit $state Edit (Get-DmValues $dialog) Workstation
+                $profile=(Get-DsConfig $state.Path).Profiles[0]
+                foreach ($key in $ids.Keys) { Assert-True ($profile.$key -ceq '') }
+            } finally { $dialog.Dispose() }
+        }
         Test-Case 'Manager creates every editor, round trips typed settings and selects DISM indexes' {
             $state=New-DmFixture
             foreach ($action in 'Open','Initialize','Logs','Captures','Edit','Duplicate','New','Settings','Bootstrap',
@@ -219,6 +264,7 @@
                     $dialog.Show()
                     [Windows.Forms.Application]::DoEvents()
                     if ($action -eq 'Edit') { Save-DmTestWindow $dialog 'DSDT-Profile-Editor' }
+                    if ($action -eq 'Settings') { Save-DmTestWindow $dialog 'DSDT-Deployment-Defaults' }
                     Assert-True ($dialog.Tag.Boxes.Count -eq $spec.Fields.Count)
                     if ($action -eq 'Import') {
                         Assert-Rejected { Get-DmValues $dialog } 'Select one'

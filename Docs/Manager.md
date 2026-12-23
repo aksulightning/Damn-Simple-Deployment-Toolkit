@@ -25,10 +25,20 @@ Connect to Samba through Windows first. Manager uses the current Windows SMB con
 
 1. Open **Operating systems → Import media**. Choose a trusted, licensed x64 ISO, WIM or supported ESD. Select indexes, a new ID and a driver group such as `Windows11`. Exported indexes are renumbered. Review the catalog, then run **Verify share** to check configuration, templates, WIM hashes and metadata.
 2. Open **Drivers → Import drivers**. Select an extracted INF folder. For Windows, supply the matching group, manufacturer and model. **Assign alias** maps the detected hardware to a relative folder such as `dell\latitude-5450`. Network and Storage are for WinPE. Rebuild boot media after changing these.
-3. In **Deployment profiles**, select an existing row and choose **Duplicate**. Give the profile a unique ID and name. Choose a matching default image. Blank regional fields inherit **Settings**. Use `Auto` for matched drivers or explicitly select `None` for a lab VM without a driver package.
+3. In **Deployment profiles**, select an existing row and choose **Duplicate**. Give the profile a unique ID and name. Choose a matching default image. Leave **Use default** selected for any regional field that should follow **Settings**. Use `Auto` for matched drivers or explicitly select `None` for a lab VM without a driver package.
 4. In **Settings**, choose the default profile, language, keyboard, Windows time zone, computer name pattern and disk sizing. Integrity verification and disk confirmation stay enabled. To delete the current default profile, select another default first.
 5. Under **Users and permissions → Edit sign-in**, enter the deployment UNC root and any separate log, capture or restricted offline join endpoints. Save and review the endpoint on **Boot media** before building.
 6. Follow [Quick start](QuickStart.md) for ADK prerequisites and isolated VM testing. Run media servicing from an elevated PowerShell console. **Build WinPE** creates `DSDT.iso`, PXE `boot.wim` and a `WinPE` work folder in a new local directory. **Create ISO** reuses a completed work folder. **Create USB** erases the selected USB drive. Verify its identity and type the required confirmation in the original console.
+
+## Choose regional settings
+
+Open **Settings → Edit defaults** to set the share defaults. In a profile, **Use default** shows the inherited choice and follows later changes. Selecting a specific value pins it to that profile. Start typing a name in a dropdown to jump to matching entries.
+
+- **Language** lists Windows display languages with their locale tags. Choose a language installed in your image. Manager does not install or inspect language packs.
+- **Keyboard** independently selects the default keyboard for a locale. For example, choose English (United States) for the display and Finnish (Finland) for the keyboard.
+- **Windows time zone** lists Windows zones by place and UTC offset. Choose the entry containing Helsinki for `FLE Standard Time`.
+
+The dropdowns save the same Windows identifiers as earlier versions. A saved value missing from this PC's lists stays selectable. The graphical **Edit settings** step in WinPE uses the same choices for a single deployment after you rebuild boot media. The console retains its direct entry prompts.
 
 ## Understand what changes
 

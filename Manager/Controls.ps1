@@ -116,6 +116,16 @@ function New-DmEditor($Spec) {
         if ($kind -eq 'Check') {
             $box=New-DmControl $body CheckBox 'Enabled' 196 $y 402 27
             $box.Checked=$field.Value
+        } elseif ($kind -eq 'Regional') {
+            $box=New-DmControl $body ComboBox '' 196 $y 420 27
+            $box.FlatStyle='Flat'
+            $box.DropDownStyle='DropDownList'
+            $box.DropDownWidth=540
+            $box.MaxDropDownItems=12
+            $box.Items.AddRange([object[]]$field.Options.Label)
+            $box.SelectedIndex=[array]::IndexOf([string[]]$field.Options.Value,[string]$field.Value)
+            $box.AutoCompleteSource='ListItems'
+            $box.AutoCompleteMode='SuggestAppend'
         } elseif ($kind -in 'Choice','Suggest') {
             $box=New-DmControl $body ComboBox '' 196 $y 420 27
             $box.FlatStyle='Flat'
@@ -167,6 +177,10 @@ function Get-DmValues($Form) {
         $box=$Form.Tag.Boxes[$field.Key]
         $key=$field.Key
         switch ($field.Kind) {
+            'Regional' {
+                if ($box.SelectedIndex -lt 0) { throw "Select $($field.Label)." }
+                $v[$key]=$field.Options[$box.SelectedIndex].Value
+            }
             'Check' { $v[$key]=$box.Checked }
             'Lines' { $v[$key]=@($box.Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
             'Number' {

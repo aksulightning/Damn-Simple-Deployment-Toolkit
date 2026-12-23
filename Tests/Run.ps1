@@ -124,6 +124,32 @@ try {
         $d.Bus='USB'
         Assert-True (!(Test-DsTarget $d @($d) 64GB))
     }
+    Test-Case 'WinPE regional selections reach the Windows answer file as locale tags and zone IDs' {
+        $plan=New-DsPlan $config $hw $boot $true $false $true
+        $picked=& (Get-Module DSDT) {
+            # Simulate GUI selection without needing an interactive WinPE desktop.
+            function Read-DsField($Title,$Default,$Options,$Detail) {
+                if (!$Options) { return $Default }
+                if ($Default -notin $Options) { throw 'Missing selected regional option.' }
+                if ($Title -eq 'Zone') { return $Default }
+                $Options | Where-Object { $_.EndsWith("[$Title]") } | Select-Object -First 1
+            }
+            $old=$script:Forms
+            try {
+                $script:Forms=$true
+                Read-DsRegionalOption Language 'fi-FI' 'en-US'
+                Read-DsRegionalOption Keyboard 'en-GB' 'fi-FI'
+                Read-DsRegionalOption TimeZone 'Zone' 'FLE Standard Time'
+                $script:Forms=$false
+                Read-DsRegionalOption Language 'Console' 'en-US'
+            } finally { $script:Forms=$old }
+        }
+        Assert-True (($picked -join '|') -ceq 'fi-FI|en-GB|FLE Standard Time|en-US')
+        $plan.Language=$picked[0]; $plan.Keyboard=$picked[1]; $plan.TimeZone=$picked[2]
+        $xml=(New-DsAnswer $plan).OuterXml
+        Assert-True ($xml.Contains('<UILanguage>fi-FI</UILanguage>') -and $xml.Contains('<InputLocale>en-GB</InputLocale>') -and
+            $xml.Contains('<TimeZone>FLE Standard Time</TimeZone>'))
+    }
     Test-Case 'client and server answers, trusted template pinning' {
         $plan=New-DsPlan $config $hw $boot $true $false $true
         foreach ($kind in 'Client','Server') {

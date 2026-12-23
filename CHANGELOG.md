@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev · 2026-12-23
 
+Added language, keyboard and Windows time zone dropdowns in Manager profiles, deployment defaults and the WinPE GUI. Each profile can inherit the three settings independently.
+
 Added [DSDT Manager](Docs/Manager.md), a Windows Forms editor for local and SMB deployment shares. Manager validates edits, checks for conflicting changes, supports read-only inspection and reuses the technician tools. Capture registration can pin the checksum reviewed by the administrator.
 
 Added optional `TwoUser` sign-in with `dsdt-user` and `dsdt-admin`, an example Samba configuration and isolated permissions tests. Both accounts can deploy, log and capture. Only the administrator can change the catalog with these permissions.

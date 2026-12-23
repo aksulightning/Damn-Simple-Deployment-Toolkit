@@ -29,7 +29,7 @@ function Get-DmSpec($Session,$Action,$Item=$null) {
         }
         { $_ -in 'Edit','New','Duplicate' } {
             $title="$Action deployment profile"
-            $hint='Blank overrides inherit Settings. Use Auto, None or a manufacturer\model driver folder.'
+            $hint='"Use default" follows Settings. Choose a language installed in the Windows image.'
             if ($Action -eq 'New') { $p=New-DmProfile } else { $p=Copy-DmObject $Item }
             if ($Action -eq 'Duplicate') { $p.Id=''; $p.Name+=' (copy)' }
             $kind=if ($Action -eq 'Edit') { 'Fixed' } else { 'Text' }
@@ -43,18 +43,18 @@ function Get-DmSpec($Session,$Action,$Item=$null) {
             Field Join 'Domain join' $p.Join Choice @('None','Interactive','Offline')
             Field DomainName 'Domain DNS name' $p.DomainName
             Field OU 'OU distinguished name' $p.OU
-            Field Language 'Language' $p.Language
-            Field Keyboard 'Keyboard' $p.Keyboard
-            Field TimeZone 'Windows time zone' $p.TimeZone
+            Field Language 'Language' $p.Language Regional @(Get-DsRegionalOptions Language $p.Language $s.DefaultLanguage)
+            Field Keyboard 'Keyboard' $p.Keyboard Regional @(Get-DsRegionalOptions Keyboard $p.Keyboard $s.DefaultKeyboard)
+            Field TimeZone 'Windows time zone' $p.TimeZone Regional @(Get-DsRegionalOptions TimeZone $p.TimeZone $s.DefaultTimeZone)
         }
         'Settings' {
             $title='Deployment defaults'
             $hint='Use %SERIAL% for hardware-based naming. Image integrity and disk confirmation always stay on.'
             Field DefaultProfile 'Default profile' $s.DefaultProfile Choice @($Session.Config.Profiles | ForEach-Object { $_.Id })
             Field ComputerNamePattern 'Name pattern' $s.ComputerNamePattern
-            Field DefaultLanguage 'Language' $s.DefaultLanguage
-            Field DefaultKeyboard 'Keyboard' $s.DefaultKeyboard
-            Field DefaultTimeZone 'Windows time zone' $s.DefaultTimeZone Suggest @([TimeZoneInfo]::GetSystemTimeZones() | ForEach-Object { $_.Id })
+            Field DefaultLanguage 'Language' $s.DefaultLanguage Regional @(Get-DsRegionalOptions Language $s.DefaultLanguage)
+            Field DefaultKeyboard 'Keyboard' $s.DefaultKeyboard Regional @(Get-DsRegionalOptions Keyboard $s.DefaultKeyboard)
+            Field DefaultTimeZone 'Windows time zone' $s.DefaultTimeZone Regional @(Get-DsRegionalOptions TimeZone $s.DefaultTimeZone)
             Field MinimumDiskGiB 'Minimum disk (GiB)' $s.MinimumDiskGiB Number
             Field RecoveryMiB 'Recovery size (MiB)' $s.RecoveryMiB Number
             Field EnableDriverInjection 'Inject drivers' $s.EnableDriverInjection Check
