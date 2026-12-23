@@ -1,8 +1,7 @@
 # Each test has a disposable deployment share. Do not read the developer's local bootstrap.
 & {
     foreach ($part in 'Store','Fields','Controls','Views','Actions','Shell') { . "$root\Manager\$part.ps1" }
-    function New-DmFixture {
-        $dest="$share\$([guid]::NewGuid())"
+    function New-DmFixture([string]$dest="$share\$([guid]::NewGuid())") {
         $null=& "$root\Tools\Initialize-DeploymentShare.ps1" -Path $dest
         $state=@{ReadOnly=$false; BootFile="$dest\Bootstrap.local.json"}
         Open-DmShare $state $dest
@@ -133,6 +132,19 @@
     }
     if ($env:GITHUB_ACTIONS -eq 'true') {
         Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+        [Windows.Forms.Application]::EnableVisualStyles()
+        # Capture only the test window and bundled sample data on hosted Windows runners.
+        function Save-DmTestWindow($Window,$Name) {
+            $bitmap=[Drawing.Bitmap]::new($Window.Width,$Window.Height,[Drawing.Imaging.PixelFormat]::Format24bppRgb)
+            try {
+                $Window.Refresh()
+                $Window.DrawToBitmap($bitmap,[Drawing.Rectangle]::new([Drawing.Point]::Empty,$Window.Size))
+                if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+                    [void][IO.Directory]::CreateDirectory("$root\dist")
+                    $bitmap.Save("$root\dist\$Name.png",[Drawing.Imaging.ImageFormat]::Png)
+                }
+            } finally { $bitmap.Dispose() }
+        }
         Test-Case 'Manager renders every page, filters rows, invokes refresh and displays read-only controls' {
             $state=New-DmFixture
             $state.ReadOnly=$true
@@ -152,14 +164,14 @@
                 Assert-True ($ui.Grid.Rows.Count -eq 1)
                 Invoke-DmAction $ui Refresh
                 Assert-True ($ui.Grid.Rows.Count -eq 5)
-                $bitmap=New-Object Drawing.Bitmap($ui.Form.Width,$ui.Form.Height)
-                try { $ui.Form.DrawToBitmap($bitmap,$ui.Form.ClientRectangle) } finally { $bitmap.Dispose() }
                 $check=Invoke-DmTool $state Verify @{Path=$state.Path} $ui.Form
                 Assert-True ($check.Output.Count -gt 0)
             } finally { $ui.Form.Dispose() }
         }
         Test-Case 'Manager saves through the New profile button and respects Cancel' {
-            $state=New-DmFixture
+            $state=if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_TEMP) {
+                New-DmFixture (Get-DmNewFolder "$env:RUNNER_TEMP\DSDT\DeploymentShare")
+            } else { New-DmFixture }
             $ui=New-DmShell $state
             function Show-DmError($Owner,$Message) { $ui.LastError=$Message }
             $timer=New-Object Windows.Forms.Timer
@@ -180,6 +192,7 @@
             try {
                 $ui.Form.Show()
                 [Windows.Forms.Application]::DoEvents()
+                Save-DmTestWindow $ui.Form 'DSDT-Manager'
                 $timer.Start()
                 $ui.Tools.Controls[0].PerformClick()
                 if ($ui["LastError"]) { throw $ui.LastError }
@@ -205,6 +218,7 @@
                 try {
                     $dialog.Show()
                     [Windows.Forms.Application]::DoEvents()
+                    if ($action -eq 'Edit') { Save-DmTestWindow $dialog 'DSDT-Profile-Editor' }
                     Assert-True ($dialog.Tag.Boxes.Count -eq $spec.Fields.Count)
                     if ($action -eq 'Import') {
                         Assert-Rejected { Get-DmValues $dialog } 'Select one'
