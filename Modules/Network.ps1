@@ -30,3 +30,9 @@ function Open-DsConfig($Boot) {
     Connect-DsShare $Boot.DeploymentShare
     Get-DsConfig $Boot.DeploymentShare
 }
+
+function Open-DsLogShare($Boot,$Run) {
+    if (!$Boot.LogShare) { return }
+    try { Connect-DsShare $Boot.LogShare 'logging' -WriteOnly }
+    catch { Write-DsLog $Run 'Log share unavailable. Using local logs.' WARNING }
+}

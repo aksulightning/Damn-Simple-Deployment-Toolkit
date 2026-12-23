@@ -9,7 +9,9 @@ function Get-DsKit {
     if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or ![Environment]::Is64BitProcess) {
         throw 'Use an elevated 64-bit Windows PowerShell session.'
     }
-    $kits=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots'
+    $kits=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' -Name KitsRoot10 -ErrorAction SilentlyContinue
+    if (!$kits) { $kits=Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots' -Name KitsRoot10 -ErrorAction SilentlyContinue }
+    if (!$kits) { throw 'Windows Kits root missing. Install ADK Deployment Tools and the corresponding WinPE add-on.' }
     $adk=Join-Path $kits.KitsRoot10 'Assessment and Deployment Kit'
     $pe="$adk\Windows Preinstallation Environment"
     $tools="$adk\Deployment Tools"

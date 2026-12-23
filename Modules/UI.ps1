@@ -90,6 +90,7 @@ function Read-DsField($Title,[string]$Default='',[string[]]$Options=@(),[string]
         } else { $inputBox=New-DsControl $f TextBox $Default 24 470 812 35 }
         if (!$buttons) {
             $ok=New-DsControl $f Button 'Continue' 656 553 180 46
+            if ($Title -like 'Deploy Windows*') { $ok.Text='Deploy' }
             $ok.DialogResult='OK'
             $f.AcceptButton=$ok
         }

@@ -52,7 +52,12 @@ function New-DsPlan($Config,$Hardware,$Boot,[bool]$Simulation,[bool]$DryRun,[boo
         OU=Get-DsDefault $profile.OU $s.DefaultOU
         Drivers=if ($s.EnableDriverInjection -and !$Simulation) { $profile.Drivers } else { 'None' }
     }
-    if (!$Automatic -and (Read-DsField 'Deployment settings' 'Continue' @('Continue','Edit settings') (Format-DsPlan $plan)) -eq 'Edit settings') {
+    $action='Continue'
+    if (!$Automatic) {
+        $action=Read-DsField 'Deployment settings' 'Continue' @('Continue','Edit settings','Preview only') (Format-DsPlan $plan)
+        if ($action -eq 'Preview only') { $plan.DryRun=$true }
+    }
+    if ($action -eq 'Edit settings') {
         $plan.Language=Read-DsField 'Installed UI language' $plan.Language
         $plan.Keyboard=Read-DsField 'Keyboard layout' $plan.Keyboard
         $plan.TimeZone=Read-DsField 'Windows time zone' $plan.TimeZone
@@ -123,18 +128,18 @@ function Start-DsMenu([switch]$Simulation,[switch]$DryRun,[switch]$NonInteractiv
                 continue
             }
             $run=New-DsRun $Simulation.IsPresent
-            if (!$Simulation -and !$DryRun -and $boot.LogShare) {
-                try { Connect-DsShare $boot.LogShare 'logging' -WriteOnly }
-                catch { Write-DsLog $run 'Log share unavailable. Using local logs.' WARNING }
-            }
             if ($choice -eq 'Capture Image') {
+                Open-DsLogShare $boot $run
                 Invoke-DsExclusive { Invoke-DsCapture $config $boot $hw $run }
             } else {
                 $plan=New-DsPlan $config $hw $boot $Simulation.IsPresent $DryRun.IsPresent $NonInteractive.IsPresent
                 if ($Simulation) { Invoke-DsDeployment $plan $run }
-                else { Invoke-DsExclusive { Invoke-DsDeployment $plan $run } }
+                else {
+                    if (!$plan.DryRun) { Open-DsLogShare $boot $run }
+                    Invoke-DsExclusive { Invoke-DsDeployment $plan $run }
+                }
                 if ($NonInteractive) { return $run }
-                if ($Simulation -or $DryRun) { Show-DsMessage ($run.Lines -join "`n"); continue }
+                if ($Simulation -or $plan.DryRun) { Show-DsMessage ($run.Lines -join "`n"); continue }
                 Show-DsMessage 'Image applied. Remove boot media and boot the target disk. Finish Windows setup. For an interactive join run Complete.ps1 -Join as administrator.'
                 Invoke-DsNative wpeutil.exe @('Reboot')
             }

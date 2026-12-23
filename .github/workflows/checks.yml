@@ -20,3 +20,13 @@ jobs:
             if ($errors) { throw ($errors | Out-String) }
           }
           & .\Tests\Run.ps1
+      - name: Package reviewed source files
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        shell: powershell
+        run: .\Build\New-SourcePackage.ps1
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        with:
+          name: DSDT-source
+          path: dist/*
+          if-no-files-found: error
