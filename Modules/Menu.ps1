@@ -79,12 +79,26 @@ function New-DsPlan($Config,$Hardware,$Boot,[bool]$Simulation,[bool]$DryRun,[boo
 function Start-DsMenu([switch]$Simulation,[switch]$DryRun,[switch]$NonInteractive) {
     if ($NonInteractive -and !$Simulation) { throw 'Unattended live deployment is forbidden.' }
     $boot=Read-DsJson "$script:Root\Boot\Bootstrap.json"
+    if (!$Simulation) { Initialize-DsSmbSession $boot }
+    try {
+        Invoke-DsMenu $boot -Simulation:$Simulation -DryRun:$DryRun -NonInteractive:$NonInteractive
+    } finally {
+        if (!$Simulation) { Close-DsSmbSession }
+    }
+}
+
+function Invoke-DsPower([ValidateSet('Reboot','Shutdown')]$Operation,$Boot) {
+    Assert-DsPE
+    Close-DsSmbSession
+    try { Invoke-DsNative wpeutil.exe @($Operation) }
+    finally { Initialize-DsSmbSession $Boot }
+}
+
+function Invoke-DsMenu($Boot,[switch]$Simulation,[switch]$DryRun,[switch]$NonInteractive) {
     $config=$null
     if ($Simulation) {
         $config=Get-DsConfig "$script:Root\DeploymentShare"
     } else {
-        Assert-DsPE
-        Assert-DsBootstrap $boot
         try { $config=Open-DsConfig $boot } catch { Show-DsMessage $_.Exception.Message }
     }
     $hw=Get-DsHardware -Simulation:$Simulation
@@ -111,12 +125,13 @@ function Start-DsMenu([switch]$Simulation,[switch]$DryRun,[switch]$NonInteractiv
                 if ($Simulation) { return }
                 if ((Read-DsField "$choice now?" 'No' @('No','Yes')) -eq 'Yes') {
                     $op=if ($choice -eq 'Restart') { 'Reboot' } else { 'Shutdown' }
-                    Invoke-DsNative wpeutil.exe @($op)
+                    Invoke-DsPower $op $boot
                 }
                 continue
             }
             if ($choice -eq 'Diagnostics') {
                 if ($Simulation) { Show-DsMessage $info; continue }
+                $config=$null
                 Show-DsDiagnostics $boot $hw
                 $hw=Get-DsHardware
                 $config=Open-DsConfig $boot
@@ -141,7 +156,7 @@ function Start-DsMenu([switch]$Simulation,[switch]$DryRun,[switch]$NonInteractiv
                 if ($NonInteractive) { return $run }
                 if ($Simulation -or $plan.DryRun) { Show-DsMessage ($run.Lines -join "`n"); continue }
                 Show-DsMessage 'Image applied. Remove boot media and boot the target disk. Finish Windows setup. For an interactive join run Complete.ps1 -Join as administrator.'
-                Invoke-DsNative wpeutil.exe @('Reboot')
+                Invoke-DsPower 'Reboot' $boot
             }
         } catch {
             if ($NonInteractive) { throw }

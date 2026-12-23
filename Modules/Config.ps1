@@ -30,7 +30,14 @@ function Get-DsName([string]$Pattern,[string]$Serial) {
 }
 
 function Assert-DsBootstrap($Boot) {
-    Assert-DsShape $Boot @('DeploymentShare','LogShare','CaptureShares','JoinShare','AllowConsole') 'Bootstrap'
+    $fields=@('DeploymentShare','LogShare','CaptureShares','JoinShare','AllowConsole')
+    if ($Boot.PSObject.Properties['SmbAuthentication']) {
+        $fields+='SmbAuthentication'
+        if ($Boot.SmbAuthentication -isnot [string] -or $Boot.SmbAuthentication -notin 'SingleUser','PerServer') {
+            throw 'SmbAuthentication must be SingleUser or PerServer.'
+        }
+    }
+    Assert-DsShape $Boot $fields 'Bootstrap'
     if ($Boot.CaptureShares -isnot [array] -or $Boot.AllowConsole -isnot [bool] -or !$Boot.DeploymentShare) {
         throw 'Configure Bootstrap deployment UNC, capture array and console boolean before building.'
     }

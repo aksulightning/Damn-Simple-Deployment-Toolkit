@@ -40,7 +40,7 @@ function New-DsRun([bool]$Simulation=$false) {
     [pscustomobject]@{
         Id=$id; Simulation=$Simulation; Dir=$dir; Stage='Start'; Started=Get-Date
         Lines=New-Object Collections.ArrayList; Tasks=[ordered]@{}; Debug=$false
-        Name='Technician'; ImageVerified=$false; Result='Pending'; Window=$null; Remote=$null; Local=$null
+        Name='Technician'; ImageVerified=$false; Result='Pending'; Window=$null; LogShare=$null; Remote=$null; Local=$null
     }
 }
 

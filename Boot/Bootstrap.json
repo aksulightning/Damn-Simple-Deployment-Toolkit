@@ -1,4 +1,5 @@
 {
+  "SmbAuthentication": "SingleUser",
   "DeploymentShare": "",
   "LogShare": "",
   "CaptureShares": [],

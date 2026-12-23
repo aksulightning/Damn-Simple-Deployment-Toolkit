@@ -23,7 +23,7 @@ function Get-DsBootReport {
 }
 
 function Show-DsDiagnostics($Boot,$Hardware) {
-    $items=@('Hardware','WinPE capabilities','Network','Renew DHCP','Static IPv4','Reconnect share','DNS lookup','Disks and partitions',
+    $items=@('Hardware','WinPE capabilities','Network','Renew DHCP','Static IPv4','Reconnect share','Change SMB user','DNS lookup','Disks and partitions',
         'Windows installations','Inspect WIM','View logs','Export diagnostics','Restart','Shutdown','Return')
     if ($Boot.AllowConsole) { $items+='PowerShell console' }
     $action=Read-DsField 'Diagnostics' 'Hardware' $items 'Choose a diagnostic action.'
@@ -44,7 +44,12 @@ function Show-DsDiagnostics($Boot,$Hardware) {
             Invoke-DsNative netsh.exe @('interface','ipv4','set','address',"name=$nic",'static',$values[0],$values[1],$values[2])
             Invoke-DsNative netsh.exe @('interface','ipv4','set','dnsservers',"name=$nic",'static',$values[3])
         }
-        'Reconnect share' { $null=Open-DsConfig $Boot; Show-DsMessage 'Deployment configuration accessible.' }
+        'Reconnect share' { return }
+        'Change SMB user' {
+            Close-DsSmbSession
+            Initialize-DsSmbSession $Boot
+            return
+        }
         'DNS lookup' { Show-DsMessage ([Net.Dns]::GetHostAddresses((Read-DsField 'DNS name')) -join "`n") }
         'Disks and partitions' { Show-DsMessage ((Get-Disk | Format-Table | Out-String)+(Get-Partition | Format-Table | Out-String)) }
         'Windows installations' { Show-DsMessage (@(Get-DsInstallations) -join "`n") }
@@ -56,7 +61,7 @@ function Show-DsDiagnostics($Boot,$Hardware) {
             Show-DsMessage (Get-Content -LiteralPath $log -Raw -Encoding UTF8)
         }
         'Export diagnostics' {
-            Connect-DsShare $Boot.LogShare 'logging' -WriteOnly
+            Connect-DsShare $Boot.LogShare 'logging'
             $dest="$($Boot.LogShare)\Diagnostics\$([guid]::NewGuid())"
             [void][IO.Directory]::CreateDirectory($dest)
             Save-DsJson "$dest\Hardware.json" $Hardware
@@ -74,7 +79,7 @@ function Show-DsDiagnostics($Boot,$Hardware) {
         { $_ -in 'Restart','Shutdown' } {
             if ((Read-DsField "$action now?" 'No' @('No','Yes')) -eq 'Yes') {
                 if ($action -eq 'Restart') { $action='Reboot' }
-                Invoke-DsNative wpeutil.exe @($action)
+                Invoke-DsPower $action $Boot
             }
         }
     }

@@ -1,19 +1,94 @@
-function Connect-DsShare([string]$Path,[string]$Purpose='deployment',[switch]$WriteOnly) {
+# Private to the running WinPE menu. Never put this state in the boot object or a run record.
+$script:DsSmb=$null
+
+function Initialize-DsSmbSession($Boot) {
+    Assert-DsPE
+    Assert-DsBootstrap $Boot
+    if ($script:DsSmb) { throw 'An SMB session is already active.' }
+    $roots=@($Boot.DeploymentShare,$Boot.LogShare,$Boot.JoinShare)+$Boot.CaptureShares
+    $single=$Boot.PSObject.Properties['SmbAuthentication'] -and $Boot.SmbAuthentication -eq 'SingleUser'
+    $script:DsSmb=@{
+        Roots=@($roots | Where-Object { $_ })
+        SingleUser=$single
+        Logins=@{}
+        Drives=@{}
+    }
+}
+
+function Get-DsShareDrive([string]$Path) {
+    Get-PSDrive -PSProvider FileSystem | Where-Object {
+        $_.Name -match '^[A-Za-z]$' -and ($_.DisplayRoot -eq $Path -or $_.Root -eq $Path)
+    }
+}
+
+function Close-DsSmbSession {
+    if (!$script:DsSmb) { return }
+    $session=$script:DsSmb
+    $script:DsSmb=$null
+    foreach ($login in $session.Logins.Values) { $login.Password.Dispose() }
+    $session.Logins.Clear()
+    # Never remove a technician's mapping, including a reassigned drive letter.
+    foreach ($entry in $session.Drives.GetEnumerator()) {
+        try {
+            $drive=Get-DsShareDrive $entry.Key | Where-Object { $_.Name -eq $entry.Value }
+            if ($drive) { Remove-PSDrive -Name $entry.Value -Scope Global -ErrorAction Stop }
+        } catch { Write-Warning "Could not disconnect DSDT drive $($entry.Value). Restart WinPE before handing off this machine." }
+    }
+}
+
+function Connect-DsShare([string]$Path,[string]$Purpose='deployment',[switch]$RequireDrive) {
     Assert-DsPE
     if (!$Path) { throw "No $Purpose share configured on boot media." }
-    $existing=Get-PSDrive -PSProvider FileSystem | Where-Object { $_.DisplayRoot -eq $Path -or $_.Root -eq $Path }
-    if ($existing -and (Test-Path -LiteralPath $Path -ErrorAction SilentlyContinue)) { return }
-    if (!$WriteOnly -and (Test-Path -LiteralPath $Path -ErrorAction SilentlyContinue)) { return }
-    # New-PSDrive with Persist sets up the SMB connection without a password in argv.
-    $user=Read-Host "Connect to $Purpose share $Path. Enter DOMAIN\user or press Enter to cancel"
-    if (!$user) { throw 'Connection cancelled.' }
-    $secret=Read-Host 'Password' -AsSecureString
-    $cred=[pscredential]::new($user,$secret)
+    $session=$script:DsSmb
+    if (!$session -or $Path -notin $session.Roots) { throw 'Only configured boot media shares can use the SMB session.' }
+    $server=$Path.Split('\')[2]
+    $key=if ($session.SingleUser) { '*' } else { $server }
+    $login=$session.Logins[$key]
+
+    # Reuse an existing drive. An intake share needs a letter for DriveInfo's space check.
+    $existing=Get-DsShareDrive $Path | Select-Object -First 1
+    if ($existing) {
+        if ($RequireDrive) { return $existing.Name }
+        return
+    }
+
+    # The Windows redirector can open the other UNC paths on an authenticated
+    # server directly. A drop folder need not grant directory listing rights.
+    if (!$RequireDrive -and $login) {
+        foreach ($root in $session.Drives.Keys) {
+            if ($root.Split('\')[2] -ne $server) { continue }
+            $anchor=Get-DsShareDrive $root | Where-Object { $_.Name -eq $session.Drives[$root] }
+            if ($anchor) { return }
+        }
+    }
+
     $letter=Get-DsFreeLetter
+    $secret=$null
     try {
-        $null=New-PSDrive -Name $letter -PSProvider FileSystem -Root $Path -Credential $cred -Scope Global -Persist -ErrorAction Stop
-    } catch { throw "Cannot connect to $Path. Check SMB permissions and DNS. Use separate server names for different SMB identities." }
-    finally { $cred=$null; $secret.Dispose() }
+        if (!$login) {
+            $targets=if ($session.SingleUser) {
+                ($session.Roots | ForEach-Object { $_.Split('\')[2] } | Sort-Object -Unique) -join ', '
+            } else { $server }
+            $user=Read-Host "SMB sign-in for $targets. Enter user or DOMAIN\user (Enter cancels)"
+            if ([string]::IsNullOrWhiteSpace($user)) { throw 'Connection cancelled.' }
+            $secret=Read-Host 'Password' -AsSecureString
+            $login=[pscredential]::new($user,$secret)
+        }
+        try {
+            # Native tools need a Windows mapping. Use the same identity for
+            # extra capture drives and first use of other trusted servers.
+            $null=New-PSDrive -Name $letter -PSProvider FileSystem -Root $Path -Credential $login -Scope Global -Persist -ErrorAction Stop
+        } catch {
+            throw "Cannot connect to $Path. Check DNS and share permissions. Use Diagnostics > Change SMB user to sign in again."
+        }
+        $session.Drives[$Path]=$letter
+        $session.Logins[$key]=$login
+        $secret=$null
+        if ($RequireDrive) { return $letter }
+    } finally {
+        # Only a successfully mapped connection retains a protected credential.
+        if ($secret) { $secret.Dispose() }
+    }
 }
 
 function Get-DsFreeLetter {
@@ -33,6 +108,8 @@ function Open-DsConfig($Boot) {
 
 function Open-DsLogShare($Boot,$Run) {
     if (!$Boot.LogShare) { return }
-    try { Connect-DsShare $Boot.LogShare 'logging' -WriteOnly }
-    catch { Write-DsLog $Run 'Log share unavailable. Using local logs.' WARNING }
+    try {
+        Connect-DsShare $Boot.LogShare 'logging'
+        $Run.LogShare=$Boot.LogShare
+    } catch { Write-DsLog $Run 'Log share unavailable. Using local logs.' WARNING }
 }

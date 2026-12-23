@@ -73,7 +73,7 @@ function Invoke-DsDeployment($Plan,$Run) {
                 Assert-DsBootstrap $Plan.Boot
                 if ($Plan.Config.Share -ne $Plan.Boot.DeploymentShare) { throw 'Use the configured SMB deployment share.' }
                 Save-DsJson "$($Run.Dir)\Hardware.json" $Plan.Hardware
-                if ($Plan.Boot.LogShare -and !$Plan.DryRun) { $Run.Remote="$($Plan.Boot.LogShare)\$($Plan.Name)\$($Run.Id)" }
+                if ($Run.LogShare -and !$Plan.DryRun) { $Run.Remote="$($Run.LogShare)\$($Plan.Name)\$($Run.Id)" }
             }
             if ($Plan.Hardware.Firmware -ne 'UEFI' -or !$Plan.Image.Enabled) { throw 'An enabled image and UEFI are required.' }
             Assert-DsHardware $Plan.Hardware $Plan.Image

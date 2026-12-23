@@ -28,6 +28,7 @@ function Assert-Rejected([scriptblock]$Body,[string]$Pattern) {
 try {
     Import-Module "$root\Modules\DSDT.psm1" -Force
     Initialize-DsUI -Console
+    . "$PSScriptRoot\SmbSession.ps1"
     & "$root\Tools\Initialize-DeploymentShare.ps1" -Path $share
     $config=Get-DsConfig $share
     $hw=Get-DsHardware -Simulation

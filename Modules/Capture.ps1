@@ -42,11 +42,9 @@ function Invoke-DsCapture($Config,$Boot,$Hardware,$Run) {
     Assert-DsId $name
     $description=Read-DsField 'Description' $name
     if ($description -notmatch '^[a-z0-9 .,_()-]{1,160}$') { throw 'Use a short description with letters, numbers, spaces or simple punctuation.' }
-    $dest=Read-DsField 'Capture destination' '' $Boot.CaptureShares 'Use the delegated capture account.'
-    Connect-DsShare $dest 'capture' -WriteOnly
-    $mapping=Get-PSDrive -PSProvider FileSystem | Where-Object { $_.DisplayRoot -eq $dest -or $_.Root -eq $dest } | Select-Object -First 1
-    if (!$mapping) { throw 'Cannot identify the mapped capture drive.' }
-    $free=([IO.DriveInfo]::new("$($mapping.Name):\")).AvailableFreeSpace
+    $dest=Read-DsField 'Capture destination' '' $Boot.CaptureShares 'Choose a writable capture share.'
+    $letter=Connect-DsShare $dest 'capture' -RequireDrive
+    $free=([IO.DriveInfo]::new("$($letter):\")).AvailableFreeSpace
     $volume=Get-Volume -DriveLetter $source[0]
     $final="$dest\$name.wim"
     $tmp="$dest\$($Run.Id).partial.wim"
@@ -54,7 +52,7 @@ function Invoke-DsCapture($Config,$Boot,$Hardware,$Run) {
     $exists=(Test-Path -LiteralPath $final) -or (Test-Path -LiteralPath "$final.json") -or (Test-Path -LiteralPath $tmp)
     Assert-DsDestination $source $final ($volume.Size-$volume.SizeRemaining+1GB) $free $exists
     $Run.Name=$name
-    if ($Boot.LogShare) { $Run.Remote="$($Boot.LogShare)\$name\$($Run.Id)" }
+    if ($Run.LogShare) { $Run.Remote="$($Run.LogShare)\$name\$($Run.Id)" }
     Save-DsJson "$($Run.Dir)\Hardware.json" $Hardware
     $probe="$dest\$($Run.Id).probe"
     [IO.File]::Open($probe,'CreateNew','Write','None').Dispose()
