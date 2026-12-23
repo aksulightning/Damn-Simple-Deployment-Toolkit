@@ -134,15 +134,13 @@ try {
                 if ($Title -eq 'Zone') { return $Default }
                 $Options | Where-Object { $_.EndsWith("[$Title]") } | Select-Object -First 1
             }
-            $old=$script:Forms
             try {
                 $script:Forms=$true
                 Read-DsRegionalOption Language 'fi-FI' 'en-US'
                 Read-DsRegionalOption Keyboard 'en-GB' 'fi-FI'
                 Read-DsRegionalOption TimeZone 'Zone' 'FLE Standard Time'
-                $script:Forms=$false
-                Read-DsRegionalOption Language 'Console' 'en-US'
-            } finally { $script:Forms=$old }
+            } finally { Initialize-DsUI -Console }
+            Read-DsRegionalOption Language 'Console' 'en-US'
         }
         Assert-True (($picked -join '|') -ceq 'fi-FI|en-GB|FLE Standard Time|en-US')
         $plan.Language=$picked[0]; $plan.Keyboard=$picked[1]; $plan.TimeZone=$picked[2]
