@@ -1,0 +1,74 @@
+{
+  "Profiles": [
+    {
+      "Id": "Workstation",
+      "Name": "Standard Workstation",
+      "Type": "Client",
+      "DefaultOS": "",
+      "ComputerNamePattern": "",
+      "Join": "None",
+      "DomainName": "",
+      "OU": "",
+      "Language": "",
+      "Keyboard": "",
+      "TimeZone": "",
+      "Drivers": "Auto"
+    },
+    {
+      "Id": "Domain",
+      "Name": "Domain Workstation",
+      "Type": "Client",
+      "DefaultOS": "",
+      "ComputerNamePattern": "",
+      "Join": "Offline",
+      "DomainName": "",
+      "OU": "",
+      "Language": "",
+      "Keyboard": "",
+      "TimeZone": "",
+      "Drivers": "Auto"
+    },
+    {
+      "Id": "Standalone",
+      "Name": "Standalone Workstation",
+      "Type": "Client",
+      "DefaultOS": "",
+      "ComputerNamePattern": "",
+      "Join": "None",
+      "DomainName": "",
+      "OU": "",
+      "Language": "",
+      "Keyboard": "",
+      "TimeZone": "",
+      "Drivers": "None"
+    },
+    {
+      "Id": "Server",
+      "Name": "Windows Server",
+      "Type": "Server",
+      "DefaultOS": "",
+      "ComputerNamePattern": "SRV-%SERIAL%",
+      "Join": "None",
+      "DomainName": "",
+      "OU": "",
+      "Language": "",
+      "Keyboard": "",
+      "TimeZone": "",
+      "Drivers": "Auto"
+    },
+    {
+      "Id": "Custom",
+      "Name": "Custom Corporate Image",
+      "Type": "Any",
+      "DefaultOS": "",
+      "ComputerNamePattern": "",
+      "Join": "None",
+      "DomainName": "",
+      "OU": "",
+      "Language": "",
+      "Keyboard": "",
+      "TimeZone": "",
+      "Drivers": "Auto"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "DefaultProfile": "Workstation",
+  "DefaultLanguage": "en-US",
+  "DefaultKeyboard": "fi-FI",
+  "DefaultTimeZone": "FLE Standard Time",
+  "ComputerNamePattern": "PC-%SERIAL%",
+  "EnableDomainJoin": false,
+  "DomainName": "",
+  "DefaultOU": "",
+  "EnableDriverInjection": true,
+  "EnableImageCapture": true,
+  "VerifyImageIntegrity": true,
+  "RequireDiskConfirmation": true,
+  "EnableDebugLogging": false,
+  "MinimumDiskGiB": 64,
+  "RecoveryMiB": 2048,
+  "UseBootEx": false,
+  "ModelAliases": {}
+}

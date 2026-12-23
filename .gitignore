@@ -1,0 +1,16 @@
+/out/
+/dist/
+/DeploymentShare/OperatingSystems/
+/DeploymentShare/Drivers/
+/DeploymentShare/Logs/
+/DeploymentShare/Captures/
+*.iso
+*.wim
+*.swm
+*.esd
+*.vhd*
+*.odj
+*.log
+*.pfx
+*.partial
+Boot/Bootstrap.local.json

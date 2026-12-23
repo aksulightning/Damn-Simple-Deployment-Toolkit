@@ -1,0 +1,55 @@
+function Show-DsDiagnostics($Boot,$Hardware) {
+    $items=@('Hardware','Network','Renew DHCP','Static IPv4','Reconnect share','DNS lookup','Disks and partitions',
+        'Windows installations','Inspect WIM','View logs','Export diagnostics','Restart','Shutdown','Return')
+    if ($Boot.AllowConsole) { $items+='PowerShell console' }
+    $action=Read-DsField 'Diagnostics' 'Hardware' $items 'Choose a diagnostic action.'
+    switch ($action) {
+        'Hardware' { Show-DsMessage ($Hardware | Format-List | Out-String) }
+        'Network' { Invoke-DsNative ipconfig.exe @('/all') -Display; [void](Read-Host 'Enter to return') }
+        'Renew DHCP' { Invoke-DsNative ipconfig.exe @('/renew') -Display }
+        'Static IPv4' {
+            $nics=@(Get-CimInstance Win32_NetworkAdapter | Where-Object { $_.NetConnectionID } | ForEach-Object { $_.NetConnectionID })
+            if (!$nics.Count) { throw 'No adapters. Check WinPE drivers.' }
+            $nic=Read-DsField 'Adapter' '' $nics 'Select an interface.'
+            $values=foreach ($field in 'Address','Subnet mask','Gateway','DNS server') {
+                $addr=[ipaddress](Read-DsField $field)
+                if ($addr.AddressFamily -ne 'InterNetwork') { throw 'IPv4 required.' }
+                $addr.IPAddressToString
+            }
+            Invoke-DsNative netsh.exe @('interface','ipv4','set','address',"name=$nic",'static',$values[0],$values[1],$values[2])
+            Invoke-DsNative netsh.exe @('interface','ipv4','set','dnsservers',"name=$nic",'static',$values[3])
+        }
+        'Reconnect share' { $null=Open-DsConfig $Boot; Show-DsMessage 'Deployment configuration accessible.' }
+        'DNS lookup' { Show-DsMessage ([Net.Dns]::GetHostAddresses((Read-DsField 'DNS name')) -join "`n") }
+        'Disks and partitions' { Show-DsMessage ((Get-Disk | Format-Table | Out-String)+(Get-Partition | Format-Table | Out-String)) }
+        'Windows installations' { Show-DsMessage (@(Get-DsInstallations) -join "`n") }
+        'Inspect WIM' { Show-DsMessage (Get-WindowsImage -ImagePath (Read-DsField 'WIM path') | Format-Table | Out-String) }
+        'View logs' {
+            $logs=@(Get-ChildItem "$env:TEMP\DSDT\*\Deployment.log" -File | ForEach-Object { $_.FullName })
+            if (!$logs.Count) { throw 'No logs in this PE session.' }
+            $log=Read-DsField 'Open log' '' $logs 'Select a run.'
+            Show-DsMessage (Get-Content -LiteralPath $log -Raw -Encoding UTF8)
+        }
+        'Export diagnostics' {
+            Connect-DsShare $Boot.LogShare 'logging' -WriteOnly
+            $dest="$($Boot.LogShare)\Diagnostics\$([guid]::NewGuid())"
+            [void][IO.Directory]::CreateDirectory($dest)
+            Save-DsJson "$dest\Hardware.json" $Hardware
+            Get-Disk | Format-List | Out-File "$dest\Disks.txt"
+            Get-Partition | Format-List | Out-File "$dest\Partitions.txt"
+            if (Test-Path "$env:TEMP\DSDT") { Copy-Item "$env:TEMP\DSDT" $dest -Recurse }
+            Show-DsMessage "Saved to $dest"
+        }
+        'PowerShell console' {
+            if (!$Boot.AllowConsole) { throw 'Console disabled on this media.' }
+            & powershell.exe -NoProfile
+            if ($LASTEXITCODE -ne 0) { throw "Shell returned $LASTEXITCODE" }
+        }
+        { $_ -in 'Restart','Shutdown' } {
+            if ((Read-DsField "$action now?" 'No' @('No','Yes')) -eq 'Yes') {
+                if ($action -eq 'Restart') { $action='Reboot' }
+                Invoke-DsNative wpeutil.exe @($action)
+            }
+        }
+    }
+}
