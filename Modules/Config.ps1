@@ -33,8 +33,8 @@ function Assert-DsBootstrap($Boot) {
     $fields=@('DeploymentShare','LogShare','CaptureShares','JoinShare','AllowConsole')
     if ($Boot.PSObject.Properties['SmbAuthentication']) {
         $fields+='SmbAuthentication'
-        if ($Boot.SmbAuthentication -isnot [string] -or $Boot.SmbAuthentication -notin 'SingleUser','PerServer') {
-            throw 'SmbAuthentication must be SingleUser or PerServer.'
+        if ($Boot.SmbAuthentication -isnot [string] -or $Boot.SmbAuthentication -notin 'SingleUser','PerServer','TwoUser') {
+            throw 'SmbAuthentication must be SingleUser, PerServer or TwoUser.'
         }
     }
     Assert-DsShape $Boot $fields 'Bootstrap'

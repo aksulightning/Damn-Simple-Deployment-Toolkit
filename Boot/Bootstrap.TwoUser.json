@@ -1,0 +1,8 @@
+{
+  "SmbAuthentication": "TwoUser",
+  "DeploymentShare": "\\\\nas\\DSDT",
+  "LogShare": "\\\\nas\\DSDT-Logs",
+  "CaptureShares": ["\\\\nas\\DSDT-Captures"],
+  "JoinShare": "",
+  "AllowConsole": false
+}

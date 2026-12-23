@@ -6,10 +6,10 @@ function Initialize-DsSmbSession($Boot) {
     Assert-DsBootstrap $Boot
     if ($script:DsSmb) { throw 'An SMB session is already active.' }
     $roots=@($Boot.DeploymentShare,$Boot.LogShare,$Boot.JoinShare)+$Boot.CaptureShares
-    $single=$Boot.PSObject.Properties['SmbAuthentication'] -and $Boot.SmbAuthentication -eq 'SingleUser'
+    $mode=if ($Boot.PSObject.Properties['SmbAuthentication']) { $Boot.SmbAuthentication } else { 'PerServer' }
     $script:DsSmb=@{
         Roots=@($roots | Where-Object { $_ })
-        SingleUser=$single
+        Mode=$mode
         Logins=@{}
         Drives=@{}
     }
@@ -50,7 +50,7 @@ function Connect-DsShare([string]$Path,[string]$Purpose='deployment',[switch]$Re
     $session=$script:DsSmb
     if (!$session -or $Path -notin $session.Roots) { throw 'Only configured boot media shares can use the SMB session.' }
     $server=$Path.Split('\')[2]
-    $key=if ($session.SingleUser) { '*' } else { $server }
+    $key=if ($session.Mode -eq 'PerServer') { $server } else { '*' }
     $login=$session.Logins[$key]
 
     # A drive created outside this session might belong to a different user.
@@ -74,11 +74,19 @@ function Connect-DsShare([string]$Path,[string]$Purpose='deployment',[switch]$Re
     $secret=$null
     try {
         if (!$login) {
-            $targets=if ($session.SingleUser) {
+            $targets=if ($session.Mode -ne 'PerServer') {
                 ($session.Roots | ForEach-Object { $_.Split('\')[2] } | Sort-Object -Unique) -join ', '
             } else { $server }
-            $user=Read-Host "SMB sign-in for $targets. Enter user or DOMAIN\user (Enter cancels)"
-            if ([string]::IsNullOrWhiteSpace($user)) { throw 'Connection cancelled.' }
+            if ($session.Mode -eq 'TwoUser') {
+                # Select one identity for this session. Samba enforces the share permissions.
+                $accounts=@('dsdt-user','dsdt-admin')
+                $detail="Servers  $targets`n`ndsdt-user    Deploy Windows, save logs and capture images.`ndsdt-admin    Also publish images and manage deployment files.`n`nEnter the password at the console after choosing an account."
+                $user=Read-DsField 'SMB account' $accounts[0] $accounts $detail
+                if ($user -notin $accounts) { throw 'Choose dsdt-user or dsdt-admin.' }
+            } else {
+                $user=Read-Host "SMB sign-in for $targets. Enter user or DOMAIN\user (Enter cancels)"
+                if ([string]::IsNullOrWhiteSpace($user)) { throw 'Connection cancelled.' }
+            }
             $secret=Read-Host 'Password' -AsSecureString
             $login=[pscredential]::new($user,$secret)
         }

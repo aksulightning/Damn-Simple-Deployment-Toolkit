@@ -30,3 +30,14 @@ jobs:
           name: DSDT-source
           path: dist/*
           if-no-files-found: error
+  samba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build disposable Samba test server
+        run: docker build -f Tests/Samba.Dockerfile -t dsdt-samba-test .
+      - name: Check both accounts over loopback SMB
+        run: docker run --rm --network none dsdt-samba-test

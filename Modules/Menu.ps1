@@ -104,6 +104,9 @@ function Invoke-DsMenu($Boot,[switch]$Simulation,[switch]$DryRun,[switch]$NonInt
     $hw=Get-DsHardware -Simulation:$Simulation
     while ($true) {
         $status=if ($Simulation) { 'SIMULATION' } elseif ($config) { "Connected $($config.Share)" } else { 'Disconnected' }
+        if (!$Simulation -and $script:DsSmb.Mode -eq 'TwoUser' -and $script:DsSmb.Logins['*']) {
+            $status+=" | $($script:DsSmb.Logins['*'].UserName)"
+        }
         if ($DryRun) { $status+=' | DRY RUN' }
         $info="$status`n$($hw.Manufacturer) $($hw.Model)  |  $($hw.Serial)`n$($hw.CPU)  |  $($hw.MemoryGiB) GiB  |  $($hw.Firmware)`n$($hw.IP)  |  $($hw.MAC)  |  DSDT $($hw.Version)"
         Write-Host "Damn Simple Deployment Toolkit`nPowered by PowerShell & WinPE"

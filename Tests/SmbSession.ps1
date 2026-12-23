@@ -4,7 +4,16 @@
     . "$PSScriptRoot\..\Modules\Network.ps1"
     . "$PSScriptRoot\..\Modules\Diagnostics.ps1"
     function Assert-DsPE {}
-    function Read-DsField { 'Change SMB user' }
+    function Read-DsField($Title,$Default,$Options,$Detail) {
+        if ($Title -eq 'SMB account') {
+            $fake.Choices++
+            if ($Default -ne 'dsdt-user' -or ($Options -join ',') -ne 'dsdt-user,dsdt-admin') { throw 'Unexpected account list.' }
+            if ($fake.Cancel) { throw 'Cancelled.' }
+            if ($fake.Selection) { return $fake.Selection }
+            return $Default
+        }
+        'Change SMB user'
+    }
     function Get-DsConfig($Share) { [pscustomobject]@{Share=$Share} }
     function Get-PSDrive($PSProvider) { $fake.Drives.Values }
     function Read-Host($Prompt,[switch]$AsSecureString) {
@@ -28,7 +37,7 @@
         $fake.Drives.Remove($Name)
     }
     function Invoke-SmbFixture([scriptblock]$Body) {
-        $fake=@{Drives=@{}; Used=@{}; Users=0; UserName='fixture-user'; Passwords=0; Cancel=$false; Deny=''; Removed=@(); LastSecret=$null}
+        $fake=@{Drives=@{}; Used=@{}; Users=0; UserName='fixture-user'; Passwords=0; Cancel=$false; Deny=''; Removed=@(); LastSecret=$null; Choices=0; Selection=''}
         $settings=[pscustomobject]@{
             SmbAuthentication='SingleUser'; DeploymentShare='\\nas\DSDT'; LogShare='\\NAS\Logs'
             CaptureShares=@('\\nas\Captures','\\nas\Intake'); JoinShare='\\nas\Join'; AllowConsole=$false
@@ -36,6 +45,59 @@
         try { & $Body } finally { Close-DsSmbSession }
     }
 
+    Test-Case 'SMB TwoUser template is optional and defaults to the deployment operator' {
+        Invoke-SmbFixture {
+            $template=Read-DsJson "$PSScriptRoot\..\Boot\Bootstrap.json"
+            Assert-True ($template.SmbAuthentication -eq 'SingleUser')
+            $two=Read-DsJson "$PSScriptRoot\..\Boot\Bootstrap.TwoUser.json"
+            Initialize-DsSmbSession $two
+            $config=Open-DsConfig $two
+            $run=New-DsRun $true
+            Open-DsLogShare $two $run
+            $drive=Connect-DsShare $two.CaptureShares[0] 'capture' -RequireDrive
+            Assert-True ($config.Share -eq $two.DeploymentShare -and $run.LogShare -eq $two.LogShare -and $drive)
+            Assert-True ($fake.Used[$two.DeploymentShare].UserName -eq 'dsdt-user')
+            Assert-True ([object]::ReferenceEquals($fake.Used[$two.DeploymentShare],$fake.Used[$two.CaptureShares[0]]))
+            Assert-True ($fake.Users -eq 0 -and $fake.Choices -eq 1 -and $fake.Passwords -eq 1)
+        }
+    }
+    Test-Case 'SMB TwoUser switching requires a new sign-in and keeps admin access separate' {
+        Invoke-SmbFixture {
+            $settings.SmbAuthentication='TwoUser'
+            Initialize-DsSmbSession $settings
+            $null=Open-DsConfig $settings
+            $operator=$fake.LastSecret
+            $null=Show-DsDiagnostics $settings $null
+            Assert-Rejected { $operator.Copy() } 'disposed'
+            $fake.Selection='dsdt-admin'
+            $null=Open-DsConfig $settings
+            $null=Open-DsConfig $settings
+            $null=Connect-DsShare $settings.CaptureShares[0] 'capture' -RequireDrive
+            Assert-True ($fake.Used[$settings.DeploymentShare].UserName -eq 'dsdt-admin')
+            Assert-True ($fake.Used[$settings.CaptureShares[0]].UserName -eq 'dsdt-admin')
+            Assert-True ($fake.Passwords -eq 2 -and $fake.Choices -eq 2)
+        }
+    }
+    Test-Case 'SMB TwoUser refuses unknown accounts, cancellations and failed admin logins' {
+        Invoke-SmbFixture {
+            $settings.SmbAuthentication='TwoUser'
+            Initialize-DsSmbSession $settings
+            $fake.Selection='somebody-else'
+            Assert-Rejected { Open-DsConfig $settings } 'Choose dsdt-user'
+            $fake.Cancel=$true
+            Assert-Rejected { Open-DsConfig $settings } 'Cancelled'
+            Assert-True ($fake.Passwords -eq 0)
+            $fake.Cancel=$false
+            $fake.Selection='dsdt-admin'
+            $fake.Deny=$settings.DeploymentShare
+            Assert-Rejected { Open-DsConfig $settings } 'Cannot connect'
+            Assert-True ($script:DsSmb.Logins.Count -eq 0 -and $fake.Drives.Count -eq 0)
+            $fake.Selection='dsdt-user'
+            $fake.Deny=''
+            $null=Open-DsConfig $settings
+            Assert-True ($fake.Used[$settings.DeploymentShare].UserName -eq 'dsdt-user' -and $fake.Passwords -eq 2)
+        }
+    }
     Test-Case 'SMB login reused across deployment, logs, diagnostics, offline join and capture' {
         Invoke-SmbFixture {
             Initialize-DsSmbSession $settings
