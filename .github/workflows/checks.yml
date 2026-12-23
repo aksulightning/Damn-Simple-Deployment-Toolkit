@@ -19,4 +19,4 @@ jobs:
             $null = [Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$null,[ref]$errors)
             if ($errors) { throw ($errors | Out-String) }
           }
-          if (Test-Path Tests\Run.ps1) { & .\Tests\Run.ps1 }
+          & .\Tests\Run.ps1
