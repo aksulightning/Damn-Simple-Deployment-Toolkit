@@ -231,7 +231,15 @@ try {
             $null=& "$root\Build\New-SourcePackage.ps1" -Destination "$share\dist"
             $zip=Get-ChildItem "$share\dist\*.zip"
             Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$share\package"
-            Assert-True (Test-Path "$share\package\DSDT\Boot\Start-DSDT.ps1")
+            foreach ($path in 'Boot\Start-DSDT.ps1','Boot\Startnet.cmd','Modules\DSDT.psm1','Docs\QuickStart.md',
+                'Docs\JoinAndCapture.md','Docs\Operations.md','Docs\Troubleshooting.md','Docs\Validation.md','TASKS.md','CHANGELOG.md',
+                'DeploymentShare\Config\Settings.json','DeploymentShare\Templates\Server-Unattend.xml') {
+                if (!(Test-Path -LiteralPath "$share\package\DSDT\$path")) { throw "Missing $path in release archive." }
+            }
+            $forbidden=@(Get-ChildItem "$share\package" -File -Recurse | Where-Object { $_.Extension -in '.wim','.iso','.odj','.esd','.pfx','.log' })
+            Assert-True ($forbidden.Count -eq 0)
+            $packaged=& "$share\package\DSDT\Boot\Start-DSDT.ps1" -Simulation -NonInteractive
+            Assert-True ($packaged.Result -eq 'PreviewOnly')
             Assert-True (!(Test-Path "$share\package\DSDT\Boot\Bootstrap.local.json"))
         }
     }

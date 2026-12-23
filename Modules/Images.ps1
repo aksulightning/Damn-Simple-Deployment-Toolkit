@@ -43,7 +43,8 @@ function Assert-DsWim($Path,$Item,$Run) {
     Assert-DsImage $Item
     Assert-DsHash $Path $Item.SHA256 $Run
     $info=Get-DsMetadata $Path $Item.ImageIndex
-    if ($info.ImageName -ne $Item.Name -or $info.ImageSize -ne $Item.Size -or
+    $isServer=$info.InstallationType -match 'Server' -or $info.EditionId -match '^Server'
+    if ($isServer -ne ($Item.Type -eq 'Server') -or $info.ImageName -ne $Item.Name -or $info.ImageSize -ne $Item.Size -or
         [string]$info.Version -ne $Item.Version -or $info.EditionId -ne $Item.Edition) {
         throw 'WIM index metadata has changed. Reimport trusted media before deploying.'
     }
@@ -54,6 +55,8 @@ function Add-DsImage {
     param([string]$Path,[string]$Source,[string]$Id,[string]$DriverGroup,[int[]]$Indexes)
     Assert-DsId $Id
     Assert-DsId $DriverGroup
+    if ($DriverGroup -eq 'WinPE') { throw 'WinPE is reserved for boot drivers.' }
+    if ($Id.Length -gt 54) { throw 'Use an image ID of at most 54 characters to leave space for the index.' }
     $lock=[IO.File]::Open("$Path\Config\Import.lock",'OpenOrCreate','ReadWrite','None')
     $folder="$Path\OperatingSystems\$Id"
     $created=$false

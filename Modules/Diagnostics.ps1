@@ -1,9 +1,34 @@
+function Get-DsBootReport {
+    Assert-DsPE
+    $capabilities=[ordered]@{
+        WindowsPE=[Environment]::OSVersion.Version.ToString()
+        PowerShell=$PSVersionTable.PSVersion.ToString()
+        Interface=if ($script:Forms) { 'Forms probe passed' } else { 'Console active' }
+        BootType=(Get-Item 'HKLM:\SYSTEM\CurrentControlSet\Control').GetValue('PEBootType','Unknown')
+    }
+    foreach ($tool in 'Get-CimInstance','Get-Disk','Get-Volume','Get-Partition','Get-WindowsImage',
+        'dism.exe','diskpart.exe','bcdboot.exe','netsh.exe','wpeutil.exe') {
+        $capabilities[$tool]=[bool](Get-Command $tool -ErrorAction SilentlyContinue)
+    }
+    foreach ($provider in @(
+        @{Namespace='root\CIMV2\Security\MicrosoftVolumeEncryption'; Name='Win32_EncryptableVolume'},
+        @{Namespace='root\CIMV2\Security\MicrosoftTpm'; Name='Win32_Tpm'}
+    )) {
+        try {
+            $null=Get-CimClass -Namespace $provider.Namespace -ClassName $provider.Name -ErrorAction Stop
+            $capabilities[$provider.Name]=$true
+        } catch { $capabilities[$provider.Name]=$false }
+    }
+    [pscustomobject]$capabilities
+}
+
 function Show-DsDiagnostics($Boot,$Hardware) {
-    $items=@('Hardware','Network','Renew DHCP','Static IPv4','Reconnect share','DNS lookup','Disks and partitions',
+    $items=@('Hardware','WinPE capabilities','Network','Renew DHCP','Static IPv4','Reconnect share','DNS lookup','Disks and partitions',
         'Windows installations','Inspect WIM','View logs','Export diagnostics','Restart','Shutdown','Return')
     if ($Boot.AllowConsole) { $items+='PowerShell console' }
     $action=Read-DsField 'Diagnostics' 'Hardware' $items 'Choose a diagnostic action.'
     switch ($action) {
+        'WinPE capabilities' { Show-DsMessage (Get-DsBootReport | Format-List | Out-String) }
         'Hardware' { Show-DsMessage ($Hardware | Format-List | Out-String) }
         'Network' { Invoke-DsNative ipconfig.exe @('/all') -Display; [void](Read-Host 'Enter to return') }
         'Renew DHCP' { Invoke-DsNative ipconfig.exe @('/renew') -Display }
@@ -35,6 +60,7 @@ function Show-DsDiagnostics($Boot,$Hardware) {
             $dest="$($Boot.LogShare)\Diagnostics\$([guid]::NewGuid())"
             [void][IO.Directory]::CreateDirectory($dest)
             Save-DsJson "$dest\Hardware.json" $Hardware
+            Save-DsJson "$dest\WinPE.json" (Get-DsBootReport)
             Get-Disk | Format-List | Out-File "$dest\Disks.txt"
             Get-Partition | Format-List | Out-File "$dest\Partitions.txt"
             if (Test-Path "$env:TEMP\DSDT") { Copy-Item "$env:TEMP\DSDT" $dest -Recurse }

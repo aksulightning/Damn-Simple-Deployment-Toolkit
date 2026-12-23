@@ -35,6 +35,12 @@ function Assert-DsBootstrap($Boot) {
         throw 'Configure Bootstrap deployment UNC, capture array and console boolean before building.'
     }
     $roots=@($Boot.DeploymentShare,$Boot.LogShare,$Boot.JoinShare)+$Boot.CaptureShares
+    if ($Boot.DeploymentShare -isnot [string] -or $Boot.LogShare -isnot [string] -or $Boot.JoinShare -isnot [string]) {
+        throw 'Bootstrap endpoints must be strings.'
+    }
+    foreach ($dest in $Boot.CaptureShares) {
+        if ($dest -isnot [string] -or !$dest) { throw 'CaptureShares must contain only non-empty UNC strings.' }
+    }
     $seen=@()
     foreach ($path in $roots) {
         if (!$path) { continue }
@@ -76,6 +82,13 @@ function Get-DsConfig([string]$Share) {
     if ($p.Profiles -isnot [array] -or $o.OperatingSystems -isnot [array] -or $s.ModelAliases -isnot [pscustomobject]) {
         throw 'Expected Profiles and OperatingSystems arrays and a ModelAliases object.'
     }
+    foreach ($field in 'DefaultProfile','DefaultLanguage','DefaultKeyboard','DefaultTimeZone','ComputerNamePattern','DomainName','DefaultOU') {
+        if ($s.$field -isnot [string]) { throw "Settings $field must be a string." }
+    }
+    foreach ($field in 'DefaultLanguage','DefaultKeyboard') {
+        if ($s.$field -notmatch '^[a-z]{2,3}(-[a-z0-9]{2,8})+$') { throw "Check locale in $field." }
+    }
+    if (!$s.DefaultTimeZone -or !$s.ComputerNamePattern) { throw 'Configure DefaultTimeZone and ComputerNamePattern.' }
     foreach ($alias in $s.ModelAliases.PSObject.Properties) {
         if ($alias.Name -notmatch '^[a-z0-9_-]+/[a-z0-9_-]+$' -or $alias.Value -notmatch '^[a-z0-9_-]+\\[a-z0-9_-]+$') {
             throw 'ModelAliases maps detected make/model to a manufacturer\model driver folder.'
@@ -91,6 +104,9 @@ function Get-DsConfig([string]$Share) {
     $names=@()
     foreach ($profile in $p.Profiles) {
         Assert-DsShape $profile ('Id Name Type DefaultOS ComputerNamePattern Join DomainName OU Language Keyboard TimeZone Drivers'.Split(' ')) 'profile'
+        foreach ($field in $profile.PSObject.Properties) {
+            if ($field.Value -isnot [string]) { throw "Expected a string in profile $($field.Name)." }
+        }
         Assert-DsId $profile.Id
         if ($profile.Id -in $profiles -or $profile.Name -in $names -or !$profile.Name -or $profile.Type -notin 'Any','Client','Server' -or
             $profile.Join -notin 'None','Interactive','Offline' -or ($profile.DefaultOS -and $profile.DefaultOS -notin $ids) -or
