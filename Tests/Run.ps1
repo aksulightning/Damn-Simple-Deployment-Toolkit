@@ -234,7 +234,7 @@ try {
             Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$share\package"
             foreach ($path in 'Boot\Start-DSDT.ps1','Boot\Startnet.cmd','Modules\DSDT.psm1','Docs\QuickStart.md',
                 'Boot\Bootstrap.TwoUser.json','Samba\dsdt.conf','Samba\Prepare-Directories.sh','Tests\Test-Samba.sh','Tests\Samba.Dockerfile',
-                'Docs\JoinAndCapture.md','Docs\Operations.md','Docs\Troubleshooting.md','Docs\Validation.md','TASKS.md','CHANGELOG.md',
+                'Docs\TwoUser.md','Docs\JoinAndCapture.md','Docs\Operations.md','Docs\Troubleshooting.md','Docs\Validation.md','TASKS.md','CHANGELOG.md',
                 'DeploymentShare\Config\Settings.json','DeploymentShare\Templates\Server-Unattend.xml') {
                 if (!(Test-Path -LiteralPath "$share\package\DSDT\$path")) { throw "Missing $path in release archive." }
             }

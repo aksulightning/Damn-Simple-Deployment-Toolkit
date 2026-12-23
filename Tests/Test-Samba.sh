@@ -75,12 +75,25 @@ echo 'PASS Samba operator cannot create, modify or delete catalog content.'
 install -o dsdt-admin -g dsdt -m 0750 /tmp/first /srv/dsdt/deployment/trusted.cmd
 for account in dsdt-admin dsdt-user; do
     runuser -u "$account" -- test -x /srv/dsdt/deployment/trusted.cmd
+    access=$(PASSWD_FD=3 smbcacls //127.0.0.1/DSDT trusted.cmd --numeric --maximum-access \
+        --client-protection=encrypt -U "$account" 3<<<"${secrets[$account]}")
+    # Windows FILE_READ_DATA and FILE_EXECUTE on the approved tool.
+    mask=$(printf '%s\n' "$access" | awk 'tolower($0) ~ /maximum.*access/ {print $NF}')
+    if [[ ! $mask =~ ^0x[[:xdigit:]]+$ ]] || (( (mask & 0x21) != 0x21 )); then
+        echo "Unexpected maximum access for $account"
+        printf '%s\n' "$access"
+        exit 1
+    fi
+    echo "PASS Samba $account can read and execute the approved tool ($mask)."
     client "$account" DSDT-Logs "mkdir $account"
     client "$account" DSDT-Logs "put /tmp/second $account/Deployment.log"
     client "$account" DSDT-Captures "put /tmp/first $account.partial.wim"
     client "$account" DSDT-Captures "rename $account.partial.wim $account.wim"
     client "$account" DSDT-Captures "put /tmp/second $account.wim.json"
     client "$account" DSDT-Captures "get $account.wim /tmp/$account.wim"
+    client "$account" DSDT-Captures "put /tmp/first $account.aborted"
+    client "$account" DSDT-Captures "del $account.aborted"
+    test ! -e "/srv/dsdt/captures/$account.aborted"
     cmp /tmp/first "/tmp/$account.wim"
     cmp /tmp/second "/srv/dsdt/logs/$account/Deployment.log"
     cmp /tmp/second "/srv/dsdt/captures/$account.wim.json"

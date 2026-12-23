@@ -37,6 +37,7 @@ Give this account read access to `DSDT`. Keep write permissions limited to the d
 | Bootstrap setting | Behavior |
 | --- | --- |
 | `SingleUser` (new template) | The first successful login is reused for every configured root. Different hosts open their own SMB connections using that identity. Only list servers trusted to receive that login. |
+| [`TwoUser`](TwoUser.md) | Choose `dsdt-user` or `dsdt-admin` once per session. Both can deploy, log and capture. Only the admin can change deployment files under the supplied Samba rules. |
 | `PerServer` or field omitted | One login per server name. Existing configurations with one server get single sign-in automatically. Separate server names retain separate identities. |
 
 Use the same spelling of the server across shares. Where policy requires different identities, use `PerServer` and separate servers or correctly registered service names. Windows [restricts simultaneous logins under different names](https://learn.microsoft.com/troubleshoot/windows-server/networking/cannot-connect-to-network-share) to a single server.

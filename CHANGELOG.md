@@ -2,7 +2,9 @@
 
 ## 0.1.0-dev · 2026-12-23
 
-The bootstrap template now uses `SingleUser` for one SMB sign-in per WinPE session. Existing bootstraps without `SmbAuthentication` use one login per server. Rebuild boot media to enable the updated network module. Diagnostics includes **Change SMB user**.
+Added optional `TwoUser` sign-in with `dsdt-user` and `dsdt-admin`, an example Samba configuration and isolated permissions tests. Both accounts can deploy, log and capture. Only the administrator can change the catalog with these permissions.
+
+The bootstrap template uses `SingleUser` for one SMB sign-in per WinPE session. Existing bootstraps without `SmbAuthentication` use one login per server. Rebuild boot media to enable the updated network module. Diagnostics includes **Change SMB user**.
 
 Initial lab implementation for amd64 UEFI WinPE and Windows PowerShell 5.1.
 
