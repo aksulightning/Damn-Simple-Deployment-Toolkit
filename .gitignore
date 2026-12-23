@@ -14,3 +14,6 @@
 *.pfx
 *.partial
 Boot/Bootstrap.local.json
+
+Boot/Bootstrap.local.json.lock
+/DeploymentShare/Config/Import.lock

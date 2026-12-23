@@ -75,6 +75,11 @@ function Get-DsConfig([string]$Share) {
     $s=Read-DsJson "$Share\Config\Settings.json"
     $p=Read-DsJson "$Share\Config\Profiles.json"
     $o=Read-DsJson "$Share\Config\OperatingSystems.json"
+    ConvertTo-DsConfiguration $Share $s $p $o
+}
+
+# Use the same validation for disk reads and pending Manager edits.
+function ConvertTo-DsConfiguration([string]$Share,$s,$p,$o) {
     Assert-DsShape $s ('DefaultProfile DefaultLanguage DefaultKeyboard DefaultTimeZone ComputerNamePattern EnableDomainJoin DomainName DefaultOU EnableDriverInjection EnableImageCapture VerifyImageIntegrity RequireDiskConfirmation EnableDebugLogging MinimumDiskGiB RecoveryMiB UseBootEx ModelAliases'.Split(' ')) 'Settings'
     Assert-DsShape $p @('Profiles') 'Profiles.json'
     Assert-DsShape $o @('OperatingSystems') 'OperatingSystems.json'

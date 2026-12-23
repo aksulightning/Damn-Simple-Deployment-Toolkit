@@ -29,6 +29,7 @@ try {
     Import-Module "$root\Modules\DSDT.psm1" -Force
     Initialize-DsUI -Console
     . "$PSScriptRoot\SmbSession.ps1"
+    . "$PSScriptRoot\Manager.ps1"
     & "$root\Tools\Initialize-DeploymentShare.ps1" -Path $share
     $config=Get-DsConfig $share
     $hw=Get-DsHardware -Simulation
@@ -232,7 +233,8 @@ try {
             $null=& "$root\Build\New-SourcePackage.ps1" -Destination "$share\dist"
             $zip=Get-ChildItem "$share\dist\*.zip"
             Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$share\package"
-            foreach ($path in 'Boot\Start-DSDT.ps1','Boot\Startnet.cmd','Modules\DSDT.psm1','Docs\QuickStart.md',
+            foreach ($path in 'Manager\Start-DSDTManager.ps1','Manager\Shell.ps1','Manager\Store.ps1','Manager\Actions.ps1',
+                'Manager\Fields.ps1','Manager\Views.ps1','Manager\Controls.ps1','Boot\Start-DSDT.ps1','Boot\Startnet.cmd','Modules\DSDT.psm1','Docs\QuickStart.md',
                 'Boot\Bootstrap.TwoUser.json','Samba\dsdt.conf','Samba\Prepare-Directories.sh','Tests\Test-Samba.sh','Tests\Samba.Dockerfile',
                 'Docs\TwoUser.md','Docs\JoinAndCapture.md','Docs\Operations.md','Docs\Troubleshooting.md','Docs\Validation.md','TASKS.md','CHANGELOG.md',
                 'DeploymentShare\Config\Settings.json','DeploymentShare\Templates\Server-Unattend.xml') {

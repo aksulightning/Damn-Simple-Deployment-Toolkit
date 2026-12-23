@@ -15,7 +15,7 @@ if (Test-Path -LiteralPath $zip) { throw 'Archive exists. Choose a new directory
 $files=@(& git -C $root ls-files)
 if ($LASTEXITCODE -ne 0) { throw 'Could not list tracked source files.' }
 $include=@($files | Where-Object {
-    $_ -match '^(Boot/Bootstrap(\.TwoUser)?\.json|Samba/dsdt\.conf|Samba/Prepare-Directories\.sh|Tests/Samba\.Dockerfile|Tests/Test-Samba\.sh|Boot/Startnet\.cmd|(?:Boot|Build|Tools|Modules|Tests)/[a-z0-9._-]+\.ps(m)?1|DeploymentShare/Config/(Settings|OperatingSystems|Profiles)\.json|DeploymentShare/Templates/(Client|Server)-Unattend\.xml|(?:Docs/)?[a-z0-9._-]+\.md)$'
+    $_ -match '^(Boot/Bootstrap(\.TwoUser)?\.json|Samba/dsdt\.conf|Samba/Prepare-Directories\.sh|Tests/Samba\.Dockerfile|Tests/Test-Samba\.sh|Boot/Startnet\.cmd|(?:Boot|Build|Manager|Tools|Modules|Tests)/[a-z0-9._-]+\.ps(m)?1|DeploymentShare/Config/(Settings|OperatingSystems|Profiles)\.json|DeploymentShare/Templates/(Client|Server)-Unattend\.xml|(?:Docs/)?[a-z0-9._-]+\.md)$'
 })
 & git -C $root archive --format=zip "--output=$zip" --prefix=DSDT/ HEAD -- @include
 if ($LASTEXITCODE -ne 0) { throw 'Git archive failed.' }

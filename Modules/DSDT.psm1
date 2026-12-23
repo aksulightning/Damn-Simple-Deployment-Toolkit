@@ -9,7 +9,7 @@ foreach ($part in 'Core','Config','Network','Hardware','UI','Images','Storage','
 # Keep the destructive primitives private to the guarded engine.
 Export-ModuleMember -Function @(
     'Add-DsImage','Assert-DsBootstrap','Assert-DsDestination','Assert-DsDomain','Assert-DsHardware',
-    'Assert-DsHash','Assert-DsId','Assert-DsName','Assert-DsPE','Assert-DsWim','ConvertTo-DsKey',
+    'Assert-DsHash','Assert-DsId','Assert-DsName','Assert-DsPE','Assert-DsWim','ConvertTo-DsConfiguration','ConvertTo-DsKey',
     'Get-DsConfig','Get-DsHardware','Get-DsHash','Get-DsIndex','Get-DsMetadata','Get-DsName',
     'Get-DsTemplate','Initialize-DsUI','Invoke-DsNative','Invoke-DsStage','New-DsAnswer','New-DsControl',
     'New-DsForm','New-DsLayout','New-DsPlan','New-DsRun','Protect-DsText','Read-DsJson','Resolve-DsDriver',
