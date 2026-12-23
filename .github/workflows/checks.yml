@@ -1,0 +1,22 @@
+name: DSDT checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  simulation:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Parse all scripts and run non-destructive tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSVersionTable
+          Get-ChildItem -Recurse -File -Include *.ps1,*.psm1 | ForEach-Object {
+            $errors = $null
+            $null = [Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$null,[ref]$errors)
+            if ($errors) { throw ($errors | Out-String) }
+          }
+          if (Test-Path Tests\Run.ps1) { & .\Tests\Run.ps1 }
