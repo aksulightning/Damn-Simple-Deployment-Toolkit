@@ -72,7 +72,7 @@ function Invoke-DsCapture($Config,$Boot,$Hardware,$Run) {
             if ($m.ImageName -ne $name -or $m.ImageSize -lt 1 -or @(Get-WindowsImage -ImagePath $tmp).Count -ne 1) {
                 throw 'Capture validation failed. A single named, nonempty x64 index was expected.'
             }
-            $hash=Get-DsHash $tmp
+            $hash=Get-DsHash $tmp $Run
             Save-DsJson $meta ([ordered]@{Name=$name; Description=$description; SHA256=$hash; ImageIndex=1
                 Edition=$m.EditionId; Version=[string]$m.Version; Size=$m.ImageSize; Captured=(Get-Date).ToString('o')})
             [IO.File]::Move($tmp,$final)

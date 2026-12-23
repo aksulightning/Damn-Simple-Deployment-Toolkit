@@ -83,6 +83,7 @@ try {
         [IO.File]::WriteAllText($path,'abc')
         $expected='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
         Assert-DsHash $path $expected
+        Assert-DsHash $path $expected (New-DsRun $true)
         [IO.File]::AppendAllText($path,'x')
         Assert-Rejected { Assert-DsHash $path $expected } 'mismatch'
     }
@@ -98,6 +99,12 @@ try {
         Assert-True ((Resolve-DsDriver $local $image $hw 'example\model') -eq $folder)
         Assert-True ($null -eq (Resolve-DsDriver $local $image $hw None))
         Assert-Rejected { Resolve-DsDriver $local $image $hw '..\bad' } 'Invalid'
+    }
+    Test-Case 'GPT command generation has dynamic disk and volume identities' {
+        $layout=New-DsLayout 12 @('L','P','Q') 2048
+        Assert-True ($layout -match 'select disk 12' -and $layout -match 'assign letter=P' -and $layout -match 'size=300' -and $layout -match 'minimum=2048')
+        Assert-Rejected { New-DsLayout 5 @('L','P','L') 2048 } 'layout'
+        Assert-Rejected { New-DsLayout 5 @('L','P','Q') 0 } 'layout'
     }
     Test-Case 'disk identity, bus, capacity, partitions and protection' {
         $d=@{Number=3;Identity='abc';Size=90GB;Serial='s1';Model='lab';Bus='SCSI';Path='path';Partitions='empty';Protected=$false}
@@ -159,6 +166,16 @@ try {
     Test-Case 'end-to-end noninteractive simulation is memory only' {
         $run=& "$root\Boot\Start-DSDT.ps1" -Simulation -Console -NonInteractive
         Assert-True ($run.Result -eq 'PreviewOnly' -and !$run.Dir -and $run.Tasks['Partition GPT'] -eq 'Planned')
+    }
+    Test-Case 'Windows 11 platform requirements fail closed' {
+        $image=@{Type='Client';Version='10.0.26100.0'}
+        $machine=Get-DsHardware -Simulation
+        Assert-DsHardware $machine $image
+        foreach ($field in 'SecureBoot','Tpm2','Cores','MemoryGiB') {
+            $bad=Get-DsHardware -Simulation
+            $bad.$field=0
+            Assert-Rejected { Assert-DsHardware $bad $image } 'Windows 11|Insufficient'
+        }
     }
     Test-Case 'stage preserves the operator-selected image name' {
         $name='Corporate-Reference'

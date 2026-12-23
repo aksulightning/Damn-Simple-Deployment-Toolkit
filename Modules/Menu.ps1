@@ -10,6 +10,9 @@ function New-DsPlan($Config,$Hardware,$Boot,[bool]$Simulation,[bool]$DryRun,[boo
         $profileName=Read-DsField 'Deployment profile' $profile.Name @($Config.Profiles.Name) 'Choose deployment defaults.'
         $profile=$Config.Profiles | Where-Object { $_.Name -eq $profileName }
     }
+    if (!$Simulation -and $profile.Join -ne 'None' -and !$s.EnableDomainJoin) {
+        throw 'This profile requests domain membership. Enable joining or select a standalone profile.'
+    }
     $images=@($Config.Images | Where-Object { $_.Enabled -and ($profile.Type -eq 'Any' -or $_.Type -eq $profile.Type) })
     if ($Simulation) {
         $kind=if ($profile.Type -eq 'Server') { 'Server' } else { 'Client' }
@@ -89,7 +92,14 @@ function Start-DsMenu([switch]$Simulation,[switch]$DryRun,[switch]$NonInteractiv
             $choice=if ($NonInteractive) { 'Deploy Windows' } else {
                 Read-DsField 'Main menu' '' @('Deploy Windows','Capture Image','Diagnostics','Restart','Shutdown') $info
             }
-        } catch { if ($Simulation) { return }; continue }
+        } catch {
+            if ($Simulation) { return }
+            if ($_.Exception.Message -ne 'Cancelled.') {
+                Write-Warning $_.Exception.Message
+                Initialize-DsUI -Console
+            }
+            continue
+        }
         $run=$null
         try {
             if ($choice -in 'Restart','Shutdown') {

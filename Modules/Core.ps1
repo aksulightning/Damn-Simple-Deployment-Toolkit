@@ -13,10 +13,14 @@ function Read-DsJson([string]$Path) {
 }
 
 function Save-DsJson($Path,$Value) {
+    $Path=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
     $tmp = "$Path.$([guid]::NewGuid()).partial"
     try {
         $Value | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $tmp -Encoding UTF8
-        if ([IO.File]::Exists($Path)) { [IO.File]::Replace($tmp,$Path,"$tmp.bak"); [IO.File]::Delete("$tmp.bak") }
+        if ([IO.File]::Exists($Path)) {
+            [IO.File]::Replace($tmp,$Path,"$tmp.bak")
+            try { [IO.File]::Delete("$tmp.bak") } catch { Write-Warning "Review obsolete backup $tmp.bak." }
+        }
         else { [IO.File]::Move($tmp,$Path) }
     } finally { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }
 }
@@ -36,12 +40,13 @@ function New-DsRun([bool]$Simulation=$false) {
     [pscustomobject]@{
         Id=$id; Simulation=$Simulation; Dir=$dir; Stage='Start'; Started=Get-Date
         Lines=New-Object Collections.ArrayList; Tasks=[ordered]@{}; Debug=$false
-        Name='Technician'; Result='Pending'; Window=$null; Remote=$null; Local=$null
+        Name='Technician'; ImageVerified=$false; Result='Pending'; Window=$null; Remote=$null; Local=$null
     }
 }
 
 function Write-DsLog($Run,[string]$Message,[ValidateSet('INFO','WARNING','ERROR','DEBUG')]$Level='INFO',$Code=$null) {
     if ($Level -eq 'DEBUG' -and !$Run.Debug) { return }
+    $Message=$Message -replace '[\r\n]+',' | '
     $line = '{0:o} [{1}] [{2}] {3}' -f (Get-Date),$Level,$Run.Stage,(Protect-DsText $Message)
     if ($null -ne $Code) { $line += " (exit $Code)" }
     [void]$Run.Lines.Add($line)

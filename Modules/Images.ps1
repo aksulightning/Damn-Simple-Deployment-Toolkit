@@ -1,12 +1,28 @@
-function Get-DsHash([string]$Path) {
+function Get-DsHash([string]$Path,$Run) {
+    $Path=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
     $stream=[IO.File]::Open($Path,'Open','Read','Read')
     $sha=[Security.Cryptography.SHA256]::Create()
-    try { [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+    try {
+        if (!$Run) { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+        $buffer=New-Object byte[] (4MB)
+        $last=-1
+        while (($n=$stream.Read($buffer,0,$buffer.Length)) -gt 0) {
+            $null=$sha.TransformBlock($buffer,0,$n,$buffer,0)
+            $percent=[int][math]::Floor(100.0*$stream.Position/$stream.Length)
+            if ($percent -ne $last) {
+                Update-DsProgress $Run "SHA-256 $percent%"
+                if (!$Run.Window -and $percent % 10 -eq 0) { Write-Host "SHA-256 $percent%" }
+                $last=$percent
+            }
+        }
+        $null=$sha.TransformFinalBlock($buffer,0,0)
+        [BitConverter]::ToString($sha.Hash).Replace('-','')
+    }
     finally { $sha.Dispose(); $stream.Dispose() }
 }
 
-function Assert-DsHash($Path,$Expected) {
-    if ((Get-DsHash $Path) -ne $Expected) { throw "SHA-256 mismatch on $Path. Restore a known good image." }
+function Assert-DsHash($Path,$Expected,$Run) {
+    if ((Get-DsHash $Path $Run) -ne $Expected) { throw "SHA-256 mismatch on $Path. Restore a known good image." }
 }
 
 function Get-DsIndex($Images,[int]$Index) {
@@ -23,9 +39,9 @@ function Get-DsMetadata([string]$Path,[int]$Index) {
     $image
 }
 
-function Assert-DsWim($Path,$Item) {
+function Assert-DsWim($Path,$Item,$Run) {
     Assert-DsImage $Item
-    Assert-DsHash $Path $Item.SHA256
+    Assert-DsHash $Path $Item.SHA256 $Run
     $info=Get-DsMetadata $Path $Item.ImageIndex
     if ($info.ImageName -ne $Item.Name -or $info.ImageSize -ne $Item.Size -or
         [string]$info.Version -ne $Item.Version -or $info.EditionId -ne $Item.Edition) {

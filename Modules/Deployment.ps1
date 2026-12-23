@@ -76,6 +76,7 @@ function Invoke-DsDeployment($Plan,$Run) {
                 if ($Plan.Boot.LogShare -and !$Plan.DryRun) { $Run.Remote="$($Plan.Boot.LogShare)\$($Plan.Name)\$($Run.Id)" }
             }
             if ($Plan.Hardware.Firmware -ne 'UEFI' -or !$Plan.Image.Enabled) { throw 'An enabled image and UEFI are required.' }
+            Assert-DsHardware $Plan.Hardware $Plan.Image
             Assert-DsDomain $Plan
             Assert-DsImage $Plan.Image
             if ($Plan.Required -lt (Get-DsRequiredBytes $Plan.Config.Settings $Plan.Image)) { throw 'Invalid capacity requirement.' }
@@ -85,7 +86,10 @@ function Invoke-DsDeployment($Plan,$Run) {
         if (!$Run.Simulation) {
             # Deny writers and deletion from validation until DISM finishes.
             $guard=[IO.File]::Open($path,'Open','Read','Read')
-            Invoke-DsStage $Run 'Image verification' { Assert-DsWim $path $Plan.Image }
+            Invoke-DsStage $Run 'Image verification' {
+                Assert-DsWim $path $Plan.Image $Run
+                $Run.ImageVerified=$true
+            }
             $driver=Resolve-DsDriver $Plan.Config $Plan.Image $Plan.Hardware $Plan.Drivers
             if ($Plan.Join -eq 'Offline') { $package=Get-DsPackage $Plan }
             $available=@(Get-DsDisks)

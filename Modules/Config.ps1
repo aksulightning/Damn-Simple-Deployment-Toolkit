@@ -18,6 +18,7 @@ function Assert-DsName([string]$Name) {
     if ($Name -notmatch '^(?![0-9]+$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,13}[A-Za-z0-9])?$') {
         throw 'Use a 1-15 character computer name with letters, digits or internal hyphens. Numeric-only names are invalid.'
     }
+    Assert-DsId $Name
 }
 
 function Get-DsName([string]$Pattern,[string]$Serial) {
@@ -48,7 +49,8 @@ function Assert-DsImage($Item) {
     Assert-DsShape $Item @('Id','Name','ImagePath','ImageIndex','Architecture','Type','Enabled','SHA256','Size','Version','Edition','DriverGroup') 'image'
     Assert-DsId $Item.Id
     Assert-DsId $Item.DriverGroup
-    if ($Item.ImagePath -notmatch '^OperatingSystems\\[a-z0-9_-]+\\install\.wim$' -or
+    if ($Item.Version -notmatch '^10\.0\.\d+(\.\d+)?$' -or $Item.DriverGroup -eq 'WinPE' -or
+        $Item.ImagePath -notmatch '^OperatingSystems\\[a-z0-9_-]+\\install\.wim$' -or
         $Item.SHA256 -notmatch '^[a-f0-9]{64}$' -or $Item.ImageIndex -notmatch '^[1-9]\d*$' -or
         $Item.Size -notmatch '^[1-9]\d*$' -or $Item.Architecture -ne 'amd64' -or
         $Item.Type -notin 'Client','Server' -or $Item.Enabled -isnot [bool] -or !$Item.Name -or !$Item.Edition) {
@@ -74,6 +76,11 @@ function Get-DsConfig([string]$Share) {
     if ($p.Profiles -isnot [array] -or $o.OperatingSystems -isnot [array] -or $s.ModelAliases -isnot [pscustomobject]) {
         throw 'Expected Profiles and OperatingSystems arrays and a ModelAliases object.'
     }
+    foreach ($alias in $s.ModelAliases.PSObject.Properties) {
+        if ($alias.Name -notmatch '^[a-z0-9_-]+/[a-z0-9_-]+$' -or $alias.Value -notmatch '^[a-z0-9_-]+\\[a-z0-9_-]+$') {
+            throw 'ModelAliases maps detected make/model to a manufacturer\model driver folder.'
+        }
+    }
     $ids=@()
     foreach ($item in $o.OperatingSystems) {
         Assert-DsImage $item
@@ -81,14 +88,16 @@ function Get-DsConfig([string]$Share) {
         $ids+=$item.Id
     }
     $profiles=@()
+    $names=@()
     foreach ($profile in $p.Profiles) {
         Assert-DsShape $profile ('Id Name Type DefaultOS ComputerNamePattern Join DomainName OU Language Keyboard TimeZone Drivers'.Split(' ')) 'profile'
         Assert-DsId $profile.Id
-        if ($profile.Id -in $profiles -or !$profile.Name -or $profile.Type -notin 'Any','Client','Server' -or
+        if ($profile.Id -in $profiles -or $profile.Name -in $names -or !$profile.Name -or $profile.Type -notin 'Any','Client','Server' -or
             $profile.Join -notin 'None','Interactive','Offline' -or ($profile.DefaultOS -and $profile.DefaultOS -notin $ids) -or
             $profile.Drivers -notmatch '^(Auto|None|[A-Za-z0-9_-]+\\[A-Za-z0-9_-]+)$') {
             throw "Check profile $($profile.Id), type, default OS, join and driver settings."
         }
+        $names+=$profile.Name
         $profiles+=$profile.Id
     }
     if ($s.DefaultProfile -notin $profiles) { throw 'DefaultProfile must identify an existing profile.' }
