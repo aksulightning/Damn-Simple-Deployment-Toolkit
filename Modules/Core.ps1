@@ -69,17 +69,17 @@ function Save-DsRun($Run,[string]$Status) {
     }
 }
 
-function Invoke-DsStage($Run,[string]$Name,[scriptblock]$Action) {
-    if ($Run.Tasks.Contains($Name) -or $Run.Result -eq 'Failed') { throw "Invalid transition to $Name" }
-    $Run.Stage=$Name
-    $Run.Tasks[$Name]='Running'
-    Write-DsLog $Run "Starting $Name"
+function Invoke-DsStage($Run,[string]$StageLabel,[scriptblock]$Action) {
+    if ($Run.Tasks.Contains($StageLabel) -or $Run.Result -eq 'Failed') { throw "Invalid transition to $StageLabel" }
+    $Run.Stage=$StageLabel
+    $Run.Tasks[$StageLabel]='Running'
+    Write-DsLog $Run "Starting $StageLabel"
     try {
         & $Action
-        $Run.Tasks[$Name]='Done'
-        Write-DsLog $Run "Completed $Name"
+        $Run.Tasks[$StageLabel]='Done'
+        Write-DsLog $Run "Completed $StageLabel"
     } catch {
-        $Run.Tasks[$Name]='Failed'
+        $Run.Tasks[$StageLabel]='Failed'
         Write-DsLog $Run $_.Exception.Message ERROR
         Save-DsRun $Run 'Failed'
         throw

@@ -34,10 +34,10 @@ try {
     $boot=Read-DsJson "$root\Boot\Bootstrap.json"
     $boot.DeploymentShare='\\files\DSDT$'
     Test-Case 'all scripts parse on the host' {
-        foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File -Include *.ps1,*.psm1) {
+        foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File | Where-Object { $_.Extension -in ".ps1",".psm1" }) {
             $errors=$null
             $null=[Management.Automation.Language.Parser]::ParseFile($file.FullName,[ref]$null,[ref]$errors)
-            if ($errors) { throw ($errors | Out-String) }
+            if ($errors) { throw "$($file.FullName) $($errors | Out-String)" }
         }
     }
     Test-Case 'configuration defaults and idempotent initialization' {
@@ -159,6 +159,64 @@ try {
     Test-Case 'end-to-end noninteractive simulation is memory only' {
         $run=& "$root\Boot\Start-DSDT.ps1" -Simulation -Console -NonInteractive
         Assert-True ($run.Result -eq 'PreviewOnly' -and !$run.Dir -and $run.Tasks['Partition GPT'] -eq 'Planned')
+    }
+    Test-Case 'stage preserves the operator-selected image name' {
+        $name='Corporate-Reference'
+        $run=New-DsRun $true
+        $captured=Invoke-DsStage $run 'Capture' { $name }
+        Assert-True ($captured -eq 'Corporate-Reference')
+    }
+    Test-Case 'offline membership intent requires opt-in and a valid OU' {
+        $p=New-DsPlan (Get-DsConfig $share) $hw $boot $true $false $true
+        $p.Join='Offline'
+        $p.Domain='corp.example.com'
+        $p.OU='OU=Lab,DC=corp,DC=example,DC=com'
+        Assert-Rejected { Assert-DsDomain $p } 'EnableDomainJoin'
+        $p.Config.Settings.EnableDomainJoin=$true
+        Assert-DsDomain $p
+        $p.OU='malformed'
+        Assert-Rejected { Assert-DsDomain $p } 'distinguished'
+    }
+    Test-Case 'local log persistence with terminal state and safe text' {
+        $live=New-DsRun
+        try {
+            $live.Local="$share\Logs\local"
+            Write-DsLog $live 'pwd=sensitive-value' WARNING
+            Save-DsRun $live 'AwaitingWindowsSetup'
+            Assert-True ((Read-DsJson "$($live.Local)\DeploymentResult.json").Status -eq 'AwaitingWindowsSetup')
+            Assert-True ((Get-Content "$($live.Local)\Deployment.log" -Raw) -notmatch 'sensitive-value')
+        } finally { Remove-Item -LiteralPath $live.Dir -Recurse -Force }
+    }
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        Test-Case 'Windows Forms controls instantiate on the Windows runner' {
+            Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+            $form=New-DsForm 'Smoke test'
+            try {
+                $c=New-DsControl $form Button 'Deploy Windows' 24 240 812 46
+                Assert-True ($c.Text -eq 'Deploy Windows' -and $form.ClientSize.Width -le 1024)
+            } finally { $form.Dispose() }
+        }
+        Test-Case 'DISM round trip using only disposable text files' {
+            $src="$share\sample"
+            $dest="$share\restored"
+            $null=New-Item $src,$dest -ItemType Directory
+            Set-Content "$src\sample.txt" 'fixture'
+            $wim="$share\fixture.wim"
+            $copy="$share\export.wim"
+            Invoke-DsNative dism.exe @('/Capture-Image',"/ImageFile:$wim","/CaptureDir:$src",'/Name:Sample','/Verify','/CheckIntegrity')
+            $info=Get-DsIndex @(Get-WindowsImage -ImagePath $wim) 1
+            Assert-True ($info.ImageName -eq 'Sample')
+            $null=Export-WindowsImage -SourceImagePath $wim -SourceIndex 1 -DestinationImagePath $copy -CompressionType Max -CheckIntegrity -ErrorAction Stop
+            Invoke-DsNative dism.exe @('/Apply-Image',"/ImageFile:$copy",'/Index:1',"/ApplyDir:$dest",'/Verify','/CheckIntegrity')
+            Assert-DsHash "$dest\sample.txt" (Get-DsHash "$src\sample.txt")
+        }
+        Test-Case 'release archive contains scripts and no local data' {
+            $null=& "$root\Build\New-SourcePackage.ps1" -Destination "$share\dist"
+            $zip=Get-ChildItem "$share\dist\*.zip"
+            Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$share\package"
+            Assert-True (Test-Path "$share\package\DSDT\Boot\Start-DSDT.ps1")
+            Assert-True (!(Test-Path "$share\package\DSDT\Boot\Bootstrap.local.json"))
+        }
     }
     Write-Output "$script:passed passed, $script:failed failed"
     if ($script:failed) { throw 'One or more DSDT tests failed.' }
