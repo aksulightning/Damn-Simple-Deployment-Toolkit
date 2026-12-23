@@ -18,6 +18,17 @@ Run from the repository root in 64-bit Windows PowerShell 5.1. The simulation us
 
 Choose **Deploy Windows**, accept the sample defaults and select the simulated disk. The preview labels unexecuted stages as planned. **Back** at the main simulation menu exits. Use `-Console` to force text controls. In real WinPE, **Preview only** verifies the chosen image and hardware and stops before confirmation.
 
+## DSDT Manager
+
+Open the desktop editor from a trusted local copy on a Windows technician PC. Use 64-bit Windows PowerShell 5.1. Start with the bundled profiles in read-only mode or open a prepared Samba share with your existing Windows connection.
+
+```powershell
+.\Manager\Start-DSDTManager.ps1 -ReadOnly
+.\Manager\Start-DSDTManager.ps1 -Path '\\nas\DSDT'
+```
+
+[Manager guide](Docs/Manager.md) covers profile editing, imports, drivers, sign-in settings, offline domain join, captures, boot media and logs. **Open** changes the active share. **Users and permissions** changes the local bootstrap for the next WinPE build. Server permissions still govern writes.
+
 ## Samba sign-in
 
 Use `"SmbAuthentication": "SingleUser"` in `Boot\Bootstrap.local.json` and rebuild WinPE. Sign in once for deployment, logs, capture, diagnostic exports and any authorized offline join share. [See the Samba example](Docs/Operations.md#single-user-smb-sign-in) for permissions and separate-server support.
@@ -38,6 +49,7 @@ For a deployment operator and a publisher, choose [TwoUser](Docs/TwoUser.md). `d
 
 | Location | Responsibility |
 | --- | --- |
+| `Manager/` | Windows Forms editor for administrators on full Windows |
 | `Build/` and `Tools/` | Technician scripts for ADK media, imports, verification and source packaging |
 | `Boot/` | WinPE startup, local share endpoints, installed Windows verifier |
 | `Modules/` | One engine for GUI and console. Storage is isolated from diagnostics. |

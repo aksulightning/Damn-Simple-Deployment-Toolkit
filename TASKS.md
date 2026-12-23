@@ -7,6 +7,7 @@
 - [x] Profiles, drivers, offline and prompted domain join, retry and installed verification
 - [x] Sysprep utility, capture checks, WIM publication and separate administrator registration
 - [x] ADK build, ISO, USB, PXE export, automated tests, documentation and source packaging
+- [x] DSDT Manager for Windows, including profile and catalog editors, share access checks, tool integration and read-only mode
 
 ## Evidence and remaining work
 

@@ -35,6 +35,18 @@ function Open-DmShare($Session,[string]$Path) {
     $Session.BootRev=$bootRev
 }
 
+function Get-DmNewFolder([string]$Path) {
+    if (!$Path) { throw 'Enter a new or empty deployment folder.' }
+    $folder=$ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+    if (Test-Path -LiteralPath $folder) {
+        if (!(Test-Path -LiteralPath $folder -PathType Container) -or
+            (Get-ChildItem -LiteralPath $folder -Force | Select-Object -First 1)) {
+            throw 'Choose an empty folder or open an existing deployment share.'
+        }
+    }
+    $folder
+}
+
 function Assert-DmWritable($Session) {
     if ($Session.ReadOnly) { throw 'Manager is in read-only mode.' }
 }
@@ -194,7 +206,7 @@ function Read-DmLog($Record) {
 }
 
 function Test-DmAccess($Session,[switch]$Probe) {
-    if ($Probe) { Assert-DmWritable $Session }
+    if ($Probe) { Assert-DmWritable $Session; Assert-DmCurrent $Session }
     $b=$Session.Boot
     $targets=@($Session.Path,"$($Session.Path)\Config",$b.DeploymentShare,$b.LogShare,$b.JoinShare)+$b.CaptureShares
     foreach ($path in $targets | Where-Object { $_ } | Select-Object -Unique) {

@@ -8,6 +8,16 @@
         Open-DmShare $state $dest
         $state
     }
+    Test-Case 'Manager initializes new and empty folders without overlaying other files' {
+        $state=New-DmFixture
+        $next=Get-DmNewFolder "$($state.Path)\empty share"
+        [void][IO.Directory]::CreateDirectory($next)
+        $v=[ordered]@{Path=(Get-DmNewFolder $next)}
+        $null=Invoke-DmTool $state Initialize $v
+        Open-DmShare $state $next
+        Assert-True ($state.Path -eq $next -and $state.Config.Profiles.Count -eq 5)
+        Assert-Rejected { Get-DmNewFolder $next } 'empty folder'
+    }
     Test-Case 'Manager creates, duplicates, edits and removes profiles and protects the default' {
         $state=New-DmFixture
         $p=New-DmProfile
@@ -147,6 +157,39 @@
                 $check=Invoke-DmTool $state Verify @{Path=$state.Path} $ui.Form
                 Assert-True ($check.Output.Count -gt 0)
             } finally { $ui.Form.Dispose() }
+        }
+        Test-Case 'Manager saves through the New profile button and respects Cancel' {
+            $state=New-DmFixture
+            $ui=New-DmShell $state
+            function Show-DmError($Owner,$Message) { $ui.LastError=$Message }
+            $timer=New-Object Windows.Forms.Timer
+            $timer.Interval=120
+            $timer.Tag=@{Saved=$false; Cancel=$false}
+            $timer.Add_Tick({
+                $dialog=[Windows.Forms.Application]::OpenForms | Where-Object { $_.Text -like '*New deployment profile' } | Select-Object -First 1
+                if (!$dialog) { return }
+                if ($this.Tag.Cancel -or $this.Tag.Saved) {
+                    $dialog.CancelButton.PerformClick()
+                } else {
+                    $this.Tag.Saved=$true
+                    $dialog.Tag.Boxes.Id.Text='FromGUI'
+                    $dialog.Tag.Boxes.Name.Text='Profile from Manager'
+                    $dialog.AcceptButton.PerformClick()
+                }
+            })
+            try {
+                $ui.Form.Show()
+                [Windows.Forms.Application]::DoEvents()
+                $timer.Start()
+                $ui.Tools.Controls[0].PerformClick()
+                if ($ui["LastError"]) { throw $ui.LastError }
+                $again=Get-DsConfig $state.Path
+                Assert-True ($again.Profiles[-1].Id -eq 'FromGUI' -and $ui.Grid.Rows.Count -eq 6)
+                $rev=$state.Rev
+                $timer.Tag.Cancel=$true
+                $ui.Tools.Controls[0].PerformClick()
+                Assert-True ($rev -eq (Get-DmRevision $state.Path))
+            } finally { $timer.Dispose(); $ui.Form.Dispose() }
         }
         Test-Case 'Manager creates every editor, round trips typed settings and selects DISM indexes' {
             $state=New-DmFixture

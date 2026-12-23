@@ -17,7 +17,7 @@ function Get-DmSpec($Session,$Action,$Item=$null) {
         }
         'Initialize' {
             $title='Create deployment share'; $accept='Create'
-            $hint='Enter a new folder. Manager copies the bundled configuration and templates. Set SMB permissions separately.'
+            $hint='Choose a new folder or empty share. Manager copies the bundled configuration and templates. Set SMB permissions separately.'
             Field Path 'New folder' '' Folder
         }
         { $_ -in 'Logs','Captures' } {
@@ -66,7 +66,11 @@ function Get-DmSpec($Session,$Action,$Item=$null) {
             $title='WinPE sign-in and shares'
             $hint='Saves Boot\Bootstrap.local.json on this PC. Enter separate UNC roots and rebuild WinPE to apply. No passwords are saved.'
             Field SmbAuthentication 'Authentication' $boot.SmbAuthentication Choice @('SingleUser','PerServer','TwoUser')
-            Field DeploymentShare 'Deployment share' $boot.DeploymentShare
+            $deployment=$boot.DeploymentShare
+            if (!$deployment -and $Session.Path.TrimEnd('\') -match '^\\\\[^\\]+\\[^\\]+$') {
+                $deployment=$Session.Path.TrimEnd('\')
+            }
+            Field DeploymentShare 'Deployment share' $deployment
             Field LogShare 'Log share' $boot.LogShare
             Field CaptureShares 'Captures (one per line)' ($boot.CaptureShares -join [Environment]::NewLine) Lines
             Field JoinShare 'Offline join share' $boot.JoinShare

@@ -225,6 +225,14 @@ try {
             Invoke-DsNative dism.exe @('/Capture-Image',"/ImageFile:$wim","/CaptureDir:$src",'/Name:Sample','/Verify','/CheckIntegrity')
             $info=Get-DsIndex @(Get-WindowsImage -ImagePath $wim) 1
             Assert-True ($info.ImageName -eq 'Sample')
+            & {
+                . "$root\Manager\Store.ps1"
+                . "$root\Manager\Actions.ps1"
+                $state=@{ReadOnly=$false; BootFile="$share\Bootstrap.local.json"}
+                Open-DmShare $state $share
+                $media=Invoke-DmTool $state Media @{Source=$wim; List=$true}
+                Assert-True ($media.Output.Count -eq 1 -and $media.Output[0].ImageName -eq 'Sample')
+            }
             $null=Export-WindowsImage -SourceImagePath $wim -SourceIndex 1 -DestinationImagePath $copy -CompressionType Max -CheckIntegrity -ErrorAction Stop
             Invoke-DsNative dism.exe @('/Apply-Image',"/ImageFile:$copy",'/Index:1',"/ApplyDir:$dest",'/Verify','/CheckIntegrity')
             Assert-DsHash "$dest\sample.txt" (Get-DsHash "$src\sample.txt")
@@ -236,7 +244,7 @@ try {
             foreach ($path in 'Manager\Start-DSDTManager.ps1','Manager\Shell.ps1','Manager\Store.ps1','Manager\Actions.ps1',
                 'Manager\Fields.ps1','Manager\Views.ps1','Manager\Controls.ps1','Boot\Start-DSDT.ps1','Boot\Startnet.cmd','Modules\DSDT.psm1','Docs\QuickStart.md',
                 'Boot\Bootstrap.TwoUser.json','Samba\dsdt.conf','Samba\Prepare-Directories.sh','Tests\Test-Samba.sh','Tests\Samba.Dockerfile',
-                'Docs\TwoUser.md','Docs\JoinAndCapture.md','Docs\Operations.md','Docs\Troubleshooting.md','Docs\Validation.md','TASKS.md','CHANGELOG.md',
+                'Docs\Manager.md','Docs\TwoUser.md','Docs\JoinAndCapture.md','Docs\Operations.md','Docs\Troubleshooting.md','Docs\Validation.md','TASKS.md','CHANGELOG.md',
                 'DeploymentShare\Config\Settings.json','DeploymentShare\Templates\Server-Unattend.xml') {
                 if (!(Test-Path -LiteralPath "$share\package\DSDT\$path")) { throw "Missing $path in release archive." }
             }

@@ -59,9 +59,11 @@ function Invoke-DmAction($Ui,[string]$Action) {
         'Initialize' {
             $v=Read-DmFields $owner (Get-DmSpec $session Initialize) {
                 param($v)
-                if (!$v.Path -or (Test-Path -LiteralPath $v.Path)) { throw 'Enter a new folder name under a trusted path.' }
+                $v.Path=Get-DmNewFolder $v.Path
             }
             if (!$v) { return }
+            if (!(Confirm-Dm $owner "Initialize a deployment folder at $($v.Path) using bundled defaults?")) { return }
+            $v.Path=Get-DmNewFolder $v.Path
             $result=Invoke-DmTool $session Initialize $v $owner
             Open-DmShare $session $v.Path
         }
@@ -181,6 +183,7 @@ function Invoke-DmAction($Ui,[string]$Action) {
         if ($summary) { Show-DmReport $owner 'Operation results' $summary }
         Open-DmShare $session $session.Path
     }
-    Set-DmPage $Ui $Ui.Page
+    if ($Action -in 'Open','Initialize') { Set-DmPage $Ui Profiles }
+    else { Set-DmPage $Ui $Ui.Page }
     if ($message) { $Ui.Status.Text=$message }
 }

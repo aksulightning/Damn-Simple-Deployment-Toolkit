@@ -58,10 +58,10 @@ function Set-DmPage($Ui,$Page) {
         $x=0
         foreach ($key in $view.Actions.Keys) {
             $style=if ($x -eq 0) { 'Primary' } else { 'Normal' }
-            $button=New-DmControl $Ui.Tools Button $view.Actions[$key] $x 0 124 36 $style
+            $button=New-DmControl $Ui.Tools Button $view.Actions[$key] $x 0 116 36 $style
             $button.Tag=$key
             $button.Add_Click({ Invoke-DmClick $this })
-            $x+=132
+            $x+=122
         }
         $Ui.Grid.Columns.Clear()
         foreach ($label in $view.Columns) {
@@ -92,13 +92,13 @@ function New-DmShell($Session) {
     $logo.Font=New-Object Drawing.Font('Segoe UI',21,[Drawing.FontStyle]::Bold)
     $brand=New-DmControl $rail Label 'Manager' 112 22 104 40
     $brand.Font=New-Object Drawing.Font('Segoe UI',14)
-    $y=78
+    $y=71
     foreach ($entry in (Get-DmPages).GetEnumerator()) {
         if ($entry.Key -in 'Profiles','Settings','Captures') {
             $group=switch ($entry.Key) { Profiles { 'DEPLOYMENT' } Settings { 'CONFIGURATION' } Captures { 'OPERATIONS' } }
             $heading=New-DmControl $rail Label $group 24 $y 180 32 Muted
             $heading.Font=New-Object Drawing.Font('Segoe UI Semibold',8)
-            $y+=34
+            $y+=29
         }
         $nav=New-DmControl $rail Button $entry.Value 8 $y 206 42
         $nav.TextAlign='MiddleLeft'
@@ -110,7 +110,7 @@ function New-DmShell($Session) {
             catch { Show-DmError $this.FindForm() $_.Exception.Message }
         })
         $ui.Nav[$entry.Key]=$nav
-        $y+=44
+        $y+=42
     }
     $ui.Marker=New-DmControl $rail Panel '' 0 112 4 42
     $ui.Marker.BackColor=$logo.ForeColor
@@ -199,6 +199,9 @@ function New-DmShell($Session) {
     $ui.Detail.Anchor='Bottom,Left,Right'
     $ui.Status=New-DmControl $form Label '' 248 664 866 28 Muted
     $ui.Status.Anchor='Bottom,Left,Right'
+    $screen=[Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $form.Width=[Math]::Min($form.Width,$screen.Width)
+    $form.Height=[Math]::Min($form.Height,$screen.Height)
     Set-DmPage $ui 'Profiles'
     $ui
 }
