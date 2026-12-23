@@ -149,10 +149,13 @@
                 $Window.Refresh()
                 $Window.DrawToBitmap($bitmap,[Drawing.Rectangle]::new([Drawing.Point]::Empty,$Window.Size))
                 if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
-                    [void][IO.Directory]::CreateDirectory("$root\dist")
+                    [void][IO.Directory]::CreateDirectory("$root\dist\Screens")
                     $bitmap.Save("$root\dist\$Name.png",[Drawing.Imaging.ImageFormat]::Png)
                 }
             } finally { $bitmap.Dispose() }
+        }
+        if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and $env:RUNNER_TEMP) {
+            . "$PSScriptRoot\Interfaces.ps1"
         }
         Test-Case 'Manager renders every page, filters rows, invokes refresh and displays read-only controls' {
             $state=New-DmFixture
