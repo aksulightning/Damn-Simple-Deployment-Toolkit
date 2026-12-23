@@ -10,7 +10,9 @@ After Windows application, the engine persists logs to `%SystemRoot%\DSDT\Logs\<
 | --- | --- | --- |
 | PreviewOnly | Simulation or dry run | No deployment occurred. Read the planned steps. |
 | No menu or no GUI | PowerShell and component versions, Startnet.cmd, 1024×768 display | Test console mode on the same media. Check `wpeinit.log` and the build log. |
-| No NIC, IP or SMB | Hardware and Network diagnostics, DHCP, name resolution, credentials and SMB rights | Add the specific WinPE NIC driver, renew DHCP or select a verified static configuration. Test read-only access. Reboot PE to clear stale sessions. |
+| No NIC, IP or SMB | Hardware and Network diagnostics, DHCP, name resolution, credentials and SMB rights | Add the specific WinPE NIC driver, renew DHCP or select a verified static configuration. Test read-only access. Use **Reconnect share** after restoring the network. Choose **Change SMB user** to replace a login. Restart PE if Windows still has stale sessions. |
+| Another SMB prompt | Check the booted image version, `SmbAuthentication`, server names and the first login result. | Use `SingleUser` for trusted servers sharing one account. Rebuild the boot media. Failed or cancelled logins are discarded. The installed Windows AD prompt is separate. |
+| Logs or capture denied | Verify share and filesystem ACLs for the signed-in user. | Grant only the intended drop or intake permissions. Check local PE logs before reboot. Keep the image catalog read-only. |
 | Missing disk | WinPE storage driver, firmware mode, unique ID, removable flag and source detection | Add the correct storage driver or boot a marked ISO. Inspect the controller. Never circumvent identity checks. |
 | Missing match or index | Profile type, Enabled, DriverGroup, aliases, metadata and checksum | Run `Test-DeploymentShare.ps1`. Import trusted media under a new ID. Choose None only where inbox drivers are sufficient. |
 | Failed after confirmation | Last stage, native exit code, Apply.log or Drivers.log | Keep PE running and preserve logs. A partially written disk is unsafe to boot. Resolve the cause and start a fresh reviewed deployment only when authorized. |

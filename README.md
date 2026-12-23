@@ -18,6 +18,10 @@ Run from the repository root in 64-bit Windows PowerShell 5.1. The simulation us
 
 Choose **Deploy Windows**, accept the sample defaults and select the simulated disk. The preview labels unexecuted stages as planned. **Back** at the main simulation menu exits. Use `-Console` to force text controls. In real WinPE, **Preview only** verifies the chosen image and hardware and stops before confirmation.
 
+## One Samba account
+
+Use `"SmbAuthentication": "SingleUser"` in `Boot\Bootstrap.local.json` and rebuild WinPE. Sign in once for deployment, logs, capture, diagnostic exports and any authorized offline join share. [See the Samba example](Docs/Operations.md#single-user-smb-sign-in) for permissions and separate-server support.
+
 ## Administrator guides
 
 | Task | Where to start |

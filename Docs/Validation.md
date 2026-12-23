@@ -6,6 +6,8 @@ A Windows Server 2022 GitHub-hosted runner executed the non-destructive suite un
 
 To repeat locally, run `.\Tests\Run.ps1` from x64 Windows PowerShell 5.1. The three runner-only tests exercise Forms, DISM and source packaging on an ephemeral Windows runner. The rest use temporary files or in-memory fixtures. No unit test executes DiskPart, formats a volume, changes domain membership or reboots a machine.
 
+[Run 51407584392](https://github.com/aksulightning/Damn-Simple-Deployment-Toolkit/actions/runs/51407584392) passed 30 checks including six SMB tests. The SMB tests replace drive operations and console input with in-memory fixtures. They verify the login count, account isolation, failures, retries and cleanup. Live Samba and WinPE remain lab checks.
+
 ## Intended compatibility
 
 All target rows below remain **unverified**. A passing Windows runner is not evidence that a specific Windows edition deploys or that Forms works in WinPE.
@@ -39,6 +41,8 @@ Check [current lifecycle dates](https://learn.microsoft.com/lifecycle/), [ADK co
 | Multiple disks | Add a second disk with a distinctive test file. Target only the blank disk. Verify the canary survives. In a separate preview remove or replace the selected VHDX before confirmation. Require rejection. |
 | Bad or missing media | On a cloned share alter one byte of a WIM, then test an absent index separately. Expect a pre-wipe error in both cases. Restore the original and compare disk contents. |
 | Capacity and confirmation | Attach an undersized VHDX. It must not be selectable. Cancel a valid deployment and then enter an incorrect phrase. The partition table must remain intact. |
+| Single-user Samba | Use the [single-user bootstrap](Operations.md#single-user-smb-sign-in) and a fresh PE boot. Sign in once. Preview, export diagnostics, reconnect and access a prepared capture intake. Verify the same identity in Samba’s `smbstatus` and confirm deployment files remain read-only. Expect no new SMB prompt. |
+| Switch accounts | Cancel or mistype the first login, then retry. Select **Diagnostics → Change SMB user** and sign in with a different lab account. Confirm the old user's access is gone and that a denied capture cannot be written. Check that unrelated drives are untouched. |
 | Lost network or bad credentials | Try an invalid account, disconnect the switch and reconnect via diagnostics. Confirm local logging, no automatic wipe and working retries. Test loss during apply only on a disposable disk. |
 | Missing drivers | Test unmatched Auto, an explicitly matched signed set and None. Verify mismatches stop before confirmation. Exercise PE NIC and storage driver imports separately. |
 | Offline and interactive AD | Test fresh names with a restricted package and a prompted delegated join separately. Check the OU on the DC, reboot and verify secure channel and final local result. |

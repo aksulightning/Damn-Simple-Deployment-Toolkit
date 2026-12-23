@@ -131,10 +131,13 @@ function Invoke-DsMenu($Boot,[switch]$Simulation,[switch]$DryRun,[switch]$NonInt
             }
             if ($choice -eq 'Diagnostics') {
                 if ($Simulation) { Show-DsMessage $info; continue }
-                $config=$null
-                Show-DsDiagnostics $boot $hw
+                $result=Show-DsDiagnostics $boot $hw
+                if ($result -eq 'Reconnect') {
+                    $config=$null
+                    $config=Open-DsConfig $boot
+                    Show-DsMessage 'Deployment configuration accessible.'
+                }
                 $hw=Get-DsHardware
-                $config=Open-DsConfig $boot
                 continue
             }
             if (!$Simulation) { $config=Open-DsConfig $boot }

@@ -2,6 +2,8 @@
 
 ## 0.1.0-dev · 2026-12-23
 
+The bootstrap template now uses `SingleUser` for one SMB sign-in per WinPE session. Existing bootstraps without `SmbAuthentication` use one login per server. Rebuild boot media to enable the updated network module. Diagnostics includes **Change SMB user**.
+
 Initial lab implementation for amd64 UEFI WinPE and Windows PowerShell 5.1.
 
 - Added local boot code, JSON profiles, GUI and console paths, simulation and read-only deployment preview.

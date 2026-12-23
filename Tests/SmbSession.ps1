@@ -2,7 +2,9 @@
 # No Windows share, network drive, real credential or WinPE environment is used.
 & {
     . "$PSScriptRoot\..\Modules\Network.ps1"
+    . "$PSScriptRoot\..\Modules\Diagnostics.ps1"
     function Assert-DsPE {}
+    function Read-DsField { 'Change SMB user' }
     function Get-DsConfig($Share) { [pscustomobject]@{Share=$Share} }
     function Get-PSDrive($PSProvider) { $fake.Drives.Values }
     function Read-Host($Prompt,[switch]$AsSecureString) {
@@ -13,7 +15,7 @@
             return $fake.LastSecret
         }
         $fake.Users++
-        if (!$fake.Cancel) { 'fixture-user' }
+        if (!$fake.Cancel) { $fake.UserName }
     }
     function New-PSDrive($Name,$Root,$Credential,$Scope,$PSProvider,[switch]$Persist,$ErrorAction) {
         if ($Credential -isnot [pscredential] -or !$Persist -or $Scope -ne 'Global') { throw 'Invalid drive arguments.' }
@@ -26,7 +28,7 @@
         $fake.Drives.Remove($Name)
     }
     function Invoke-SmbFixture([scriptblock]$Body) {
-        $fake=@{Drives=@{}; Used=@{}; Users=0; Passwords=0; Cancel=$false; Deny=''; Removed=@(); LastSecret=$null}
+        $fake=@{Drives=@{}; Used=@{}; Users=0; UserName='fixture-user'; Passwords=0; Cancel=$false; Deny=''; Removed=@(); LastSecret=$null}
         $settings=[pscustomobject]@{
             SmbAuthentication='SingleUser'; DeploymentShare='\\nas\DSDT'; LogShare='\\NAS\Logs'
             CaptureShares=@('\\nas\Captures','\\nas\Intake'); JoinShare='\\nas\Join'; AllowConsole=$false
@@ -111,6 +113,23 @@
                 Assert-True ($fake.Passwords -eq 2 -and $fake.Drives.Count -eq 2)
                 Assert-True (![object]::ReferenceEquals($fake.Used[$settings.JoinShare],$fake.Used[$settings.DeploymentShare]))
             }
+        }
+    }
+    Test-Case 'SMB account switch never adopts a pre-existing mapping to the same share' {
+        Invoke-SmbFixture {
+            $fake.Drives['F']=[pscustomobject]@{Name='F';DisplayRoot=$settings.DeploymentShare;Root='F:\'}
+            Initialize-DsSmbSession $settings
+            $null=Open-DsConfig $settings
+            $previous=$fake.LastSecret
+            $fake.UserName='second-fixture-user'
+            $result=Show-DsDiagnostics $settings $null
+            Assert-True ($result -eq 'Reconnect' -and $fake.Drives.Count -eq 1)
+            Assert-Rejected { $previous.Copy() } 'disposed'
+            $null=Open-DsConfig $settings
+            Connect-DsShare $settings.LogShare
+            Assert-True ($fake.Passwords -eq 2 -and $fake.Used[$settings.DeploymentShare].UserName -eq $fake.UserName)
+            Close-DsSmbSession
+            Assert-True ($fake.Drives.Count -eq 1 -and $fake.Drives.ContainsKey('F'))
         }
     }
     Test-Case 'SMB remaps a lost drive, releases secrets and preserves unrelated mappings' {

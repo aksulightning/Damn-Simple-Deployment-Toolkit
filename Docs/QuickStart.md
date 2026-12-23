@@ -51,6 +51,8 @@ Export renumbers indexes. Read the resulting ID, edition, checksum and index in 
 
 ## 4. Point WinPE at the share and build
 
+The new template uses `SingleUser`. For a Samba host, substitute the actual UNC root and add the separate log and capture roots as in the [single-user example](Operations.md#single-user-smb-sign-in). Keep passwords out of the JSON. Rebuild the ISO, USB or PXE image to pick up changes to the bootstrap or networking code.
+
 ```powershell
 $boot = Get-Content .\Boot\Bootstrap.json -Raw | ConvertFrom-Json
 $boot.DeploymentShare = "\\$env:COMPUTERNAME\DSDT$"

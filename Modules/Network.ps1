@@ -21,19 +21,27 @@ function Get-DsShareDrive([string]$Path) {
     }
 }
 
+function Get-DsOwnedDrive([string]$Path) {
+    $letter=$script:DsSmb.Drives[$Path]
+    if ($letter) {
+        Get-DsShareDrive $Path | Where-Object { $_.Name -eq $letter } | Select-Object -First 1
+    }
+}
+
 function Close-DsSmbSession {
     if (!$script:DsSmb) { return }
     $session=$script:DsSmb
-    $script:DsSmb=$null
     foreach ($login in $session.Logins.Values) { $login.Password.Dispose() }
     $session.Logins.Clear()
     # Never remove a technician's mapping, including a reassigned drive letter.
     foreach ($entry in $session.Drives.GetEnumerator()) {
         try {
-            $drive=Get-DsShareDrive $entry.Key | Where-Object { $_.Name -eq $entry.Value }
-            if ($drive) { Remove-PSDrive -Name $entry.Value -Scope Global -ErrorAction Stop }
+            if (Get-DsOwnedDrive $entry.Key) {
+                Remove-PSDrive -Name $entry.Value -Scope Global -ErrorAction Stop
+            }
         } catch { Write-Warning "Could not disconnect DSDT drive $($entry.Value). Restart WinPE before handing off this machine." }
     }
+    $script:DsSmb=$null
 }
 
 function Connect-DsShare([string]$Path,[string]$Purpose='deployment',[switch]$RequireDrive) {
@@ -45,8 +53,9 @@ function Connect-DsShare([string]$Path,[string]$Purpose='deployment',[switch]$Re
     $key=if ($session.SingleUser) { '*' } else { $server }
     $login=$session.Logins[$key]
 
-    # Reuse an existing drive. An intake share needs a letter for DriveInfo's space check.
-    $existing=Get-DsShareDrive $Path | Select-Object -First 1
+    # A drive created outside this session might belong to a different user.
+    # Ask Windows to establish our own mapping if we don't own one already.
+    $existing=Get-DsOwnedDrive $Path
     if ($existing) {
         if ($RequireDrive) { return $existing.Name }
         return
@@ -57,8 +66,7 @@ function Connect-DsShare([string]$Path,[string]$Purpose='deployment',[switch]$Re
     if (!$RequireDrive -and $login) {
         foreach ($root in $session.Drives.Keys) {
             if ($root.Split('\')[2] -ne $server) { continue }
-            $anchor=Get-DsShareDrive $root | Where-Object { $_.Name -eq $session.Drives[$root] }
-            if ($anchor) { return }
+            if (Get-DsOwnedDrive $root) { return }
         }
     }
 

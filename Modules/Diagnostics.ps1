@@ -44,11 +44,11 @@ function Show-DsDiagnostics($Boot,$Hardware) {
             Invoke-DsNative netsh.exe @('interface','ipv4','set','address',"name=$nic",'static',$values[0],$values[1],$values[2])
             Invoke-DsNative netsh.exe @('interface','ipv4','set','dnsservers',"name=$nic",'static',$values[3])
         }
-        'Reconnect share' { return }
+        'Reconnect share' { return 'Reconnect' }
         'Change SMB user' {
             Close-DsSmbSession
             Initialize-DsSmbSession $Boot
-            return
+            return 'Reconnect'
         }
         'DNS lookup' { Show-DsMessage ([Net.Dns]::GetHostAddresses((Read-DsField 'DNS name')) -join "`n") }
         'Disks and partitions' { Show-DsMessage ((Get-Disk | Format-Table | Out-String)+(Get-Partition | Format-Table | Out-String)) }

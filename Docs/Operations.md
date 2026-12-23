@@ -15,19 +15,35 @@ The initializer only creates directories and copies missing defaults. Use [the q
 
 Check `Get-SmbShareAccess`, `Get-Acl` and the effective-access tab. Test reads, denied writes, cross-role denial and capture rename/delete. No share should expose the parent tree through another alias. A hidden share name does not enforce permissions. Empty Logs and Captures folders under the initialized root are organizational defaults only. Keep actual writable data elsewhere.
 
-In `Boot\Bootstrap.local.json` set UNC roots without trailing separators. Use separate SMB servers or correctly registered service names for simultaneous connections under different identities. Windows can refuse multiple logons to one server. Test naming, SPNs and ACLs with the file-server administrator.
+## Single-user SMB sign-in
+
+For one Samba account, use the same host name on every share. Set these values in `Boot\Bootstrap.local.json` and rebuild WinPE with `Build\Build-WinPE.ps1`. Use share roots without subfolders or trailing separators.
 
 ```json
 {
-  "DeploymentShare": "\\\\images.lab.example\\DSDT$",
-  "LogShare": "\\\\logs.lab.example\\Runs$",
-  "CaptureShares": ["\\\\capture.lab.example\\Intake$"],
-  "JoinShare": "\\\\join.lab.example\\Packages$",
+  "SmbAuthentication": "SingleUser",
+  "DeploymentShare": "\\\\nas\\DSDT",
+  "LogShare": "\\\\nas\\DSDT-Logs",
+  "CaptureShares": ["\\\\nas\\DSDT-Captures"],
+  "JoinShare": "",
   "AllowConsole": false
 }
 ```
 
-Empty optional roots disable their network function. Passwords are entered interactively at the console as secure strings. Mappings live in the current PE session. Shut down the device when handing it to another operator. Do not leave an authenticated PE session unattended. Boot media grants physical administrative access. `AllowConsole` controls the menu entry only. Enable it solely on controlled technician media.
+At startup, enter the Samba username (for example `dsdt`) and password once at the protected console prompt. Windows keeps the connection to `nas`. DSDT uses it for the other UNC paths and maps capture drives with the same account for free-space checks. Multiple drive letters do not require multiple logins. Empty optional roots disable their network function.
+
+Give this account read access to `DSDT`. Keep write permissions limited to the designated log and capture locations in both Samba and the underlying filesystem. A shared account grants every holder that account's access. Use separate identities if operators must be isolated. Leave `JoinShare` empty unless the account is authorized to read the specific offline join packages. Interactive AD enrollment in installed Windows still uses a separate delegated sign-in.
+
+| Bootstrap setting | Behavior |
+| --- | --- |
+| `SingleUser` (new template) | The first successful login is reused for every configured root. Different hosts open their own SMB connections using that identity. Only list servers trusted to receive that login. |
+| `PerServer` or field omitted | One login per server name. Existing configurations with one server get single sign-in automatically. Separate server names retain separate identities. |
+
+Use the same spelling of the server across shares. Where policy requires different identities, use `PerServer` and separate servers or correctly registered service names. Windows [restricts simultaneous logins under different names](https://learn.microsoft.com/troubleshoot/windows-server/networking/cannot-connect-to-network-share) to a single server.
+
+DSDT keeps the protected credential in memory during the WinPE menu session. It never writes it to bootstrap, logs, the WIM or installed Windows. **Diagnostics → Reconnect share** reopens the deployment configuration. **Diagnostics → Change SMB user** clears the current logins, disconnects DSDT-created drives and starts a fresh login. Exit or reboot releases the DSDT session. If a mapping is still in use, close open files and reboot WinPE before handing off the computer. DSDT leaves external drive mappings alone. If a conflicting sign-in already exists, close that connection before starting DSDT or reboot WinPE.
+
+Boot media grants physical administrative access. Do not leave an authenticated PE session unattended. `AllowConsole` controls only the diagnostic shell entry. Enable it solely on controlled technician media.
 
 ## Images and profiles
 
